@@ -48,15 +48,58 @@ export function Metrics({ s, show = () => true }) {
     </div>
   );
 }
-export function Activity({ s }) {
-  const pad = new Date(Date.UTC(s.year, 0)).getUTCDay(),
-    cols = Math.ceil((pad + s.days.length) / 7);
+export function Range({ range: [start, end], onChange }) {
+  return (
+    <span className="range">
+      {["Start month", "End month"].map((title, i) => (
+        <React.Fragment key={title}>
+          {i === 1 && "–"}
+          <label>
+            {months[i ? end : start]}
+            <ChevronDown />
+            <select
+              aria-label={title}
+              value={i ? end : start}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                onChange(i ? [Math.min(start, n), n] : [n, Math.max(end, n)]);
+              }}
+            >
+              {months.map((m, j) => (
+                <option key={m} value={j}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </label>
+        </React.Fragment>
+      ))}
+    </span>
+  );
+}
+export function Activity({ s, range, onChange }) {
+  const [start, end] = range;
+  const first = Date.UTC(s.year, start);
+  const pad = new Date(first).getUTCDay();
+  const days = s.days.slice(
+    (first - Date.UTC(s.year, 0)) / 86400000,
+    (Date.UTC(s.year, end + 1) - Date.UTC(s.year, 0)) / 86400000,
+  );
+  const cols = Math.ceil((pad + days.length) / 7);
   const max = Math.max(1, ...s.days.map((d) => d.value || 0));
   return (
     <section className="panel activity">
       <h2>
         <Grid2X2 />
-        Activity{" "}
+        Activity
+        {onChange ? (
+          <Range range={range} onChange={onChange} />
+        ) : (
+          <small>
+            {months[start]}
+            {start !== end && " – " + months[end]}
+          </small>
+        )}
         <span className="legend">
           Less{" "}
           {[0, 1, 2, 3, 4].map((i) => (
@@ -65,7 +108,7 @@ export function Activity({ s }) {
           More
         </span>
       </h2>
-      <div className="calendar">
+      <div className={"calendar" + (end - start < 8 ? " short" : "")}>
         <div className="axis">
           <span>Mon</span>
           <span>Wed</span>
@@ -73,25 +116,26 @@ export function Activity({ s }) {
         </div>
         <div className="year">
           <div className="months">
-            {months.map((m, i) => (
-              <span
-                key={m}
-                style={{
-                  left:
-                    (Math.floor(
-                      (pad +
-                        (Date.UTC(s.year, i) - Date.UTC(s.year, 0)) /
-                          86400000) /
-                        7,
-                    ) *
-                      100) /
-                      cols +
-                    "%",
-                }}
-              >
-                {m}
-              </span>
-            ))}
+            {months.map(
+              (m, i) =>
+                i >= start &&
+                i <= end && (
+                  <span
+                    key={m}
+                    style={{
+                      left:
+                        (Math.floor(
+                          (pad + (Date.UTC(s.year, i) - first) / 86400000) / 7,
+                        ) *
+                          100) /
+                          cols +
+                        "%",
+                    }}
+                  >
+                    {m}
+                  </span>
+                ),
+            )}
           </div>
           <div
             className="grid"
@@ -100,7 +144,7 @@ export function Activity({ s }) {
             {Array.from({ length: pad }, (_, i) => (
               <b key={i} />
             ))}
-            {s.days.map(({ date, value }) => (
+            {days.map(({ date, value }) => (
               <i
                 key={date}
                 className={

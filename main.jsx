@@ -16,8 +16,17 @@ import {
 } from "lucide-react";
 
 import { Title, Scene } from "./art";
-import { Activity, Bars, Providers, Metrics, Logo, metrics } from "./charts";
-import { demo, sources, analyze } from "./stats";
+import { scenes } from "./scenes";
+import {
+  Range,
+  Activity,
+  Bars,
+  Providers,
+  Metrics,
+  Logo,
+  metrics,
+} from "./charts";
+import { compact, demo, sources, analyze } from "./stats";
 import { importFiles } from "./imports";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
@@ -226,12 +235,33 @@ function Connect({ year, data, save, close }) {
     </Modal>
   );
 }
+function Background({ scene, color }) {
+  return scene === "original" ? (
+    <Scene color={color} />
+  ) : (
+    <img className="landscape" src={"/scenes/" + scene + ".webp"} alt="" />
+  );
+}
 function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
   const ref = useRef(),
     box = useRef();
   const [busy, setBusy] = useState(false),
     [error, fail] = useState("");
-  const { name, color, visible } = config;
+  const { name, color, visible, scene, range } = config;
+  const ideas = [
+    "I came. I saw. I prompted.",
+    "One more prompt before bed.",
+    "Built with tabs and caffeine.",
+    "My rubber duck talks back.",
+    "It worked on the first try.*",
+    "Ship happens.",
+    "I read the diff. Mostly.",
+    compact(s.tokens) + " tokens later…",
+    s.active + " days of asking why.",
+    s.streak + " days. One very long streak.",
+    s.peak + " was my power month.",
+  ];
+
   useEffect(() => {
     if (auto) download(false);
   }, []);
@@ -251,6 +281,9 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
     fail("");
     try {
       await document.fonts.ready;
+      await Promise.all(
+        [...ref.current.querySelectorAll("img")].map((img) => img.decode()),
+      );
       const { toBlob } = await import("html-to-image");
       const blob = await toBlob(ref.current, {
         pixelRatio: 2,
@@ -286,14 +319,14 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
               {s.year}
               {demoMode ? " / DEMO" : ""}
             </div>
-            <Scene color={color} />
+            <Background scene={scene} color={color} />
             <Title />
             <div className="caption">
               {name || "My year in AI"}
               {filter && " · " + sources[filter][0]}
             </div>
             {metrics.some(show) && <Metrics s={s} show={show} />}
-            {show("Activity") && <Activity s={s} />}
+            {show("Activity") && <Activity s={s} range={range} />}
             {show("Monthly usage") && <Bars s={s} mode={mode} />}
             {show("Providers") && (
               <div className="mini">
@@ -316,11 +349,46 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
         <div className="options">
           <h3>Customize card</h3>
           <p>1080 × 1920 · PNG</p>
+          <div className="subhead">
+            Background <span>{scenes[scene]}</span>
+          </div>
+          <div className="swatches">
+            {Object.entries(scenes).map(([id, title]) => (
+              <button
+                key={id}
+                title={title}
+                aria-label={title}
+                aria-pressed={scene === id}
+                onClick={() => update({ ...config, scene: id })}
+              >
+                <Background scene={id} color={color} />
+                {scene === id && <Check />}
+              </button>
+            ))}
+          </div>
+          <div className="subhead">
+            Tagline{" "}
+            <label className="ideas">
+              Ideas <ChevronDown />
+              <select
+                aria-label="Tagline ideas"
+                value=""
+                onChange={(e) => update({ ...config, name: e.target.value })}
+              >
+                <option disabled value="">
+                  Choose a tagline
+                </option>
+                {ideas.map((line) => (
+                  <option key={line}>{line}</option>
+                ))}
+              </select>
+            </label>
+          </div>
           <input
             placeholder="My year in AI"
             aria-label="Card caption"
             value={name}
-            maxLength={30}
+            maxLength={40}
             onChange={(e) => update({ ...config, name: e.target.value })}
           />
           <div className="colors">
@@ -335,24 +403,33 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
               </button>
             ))}
           </div>
-          {fields.map((k) => (
-            <label key={k}>
-              <input
-                type="checkbox"
-                checked={show(k)}
-                disabled={show(k) && visible.length === 1}
-                onChange={() =>
-                  update({
-                    ...config,
-                    visible: show(k)
-                      ? visible.filter((f) => f !== k)
-                      : [...visible, k],
-                  })
-                }
-              />
-              {k}
-            </label>
-          ))}
+          <div className="subhead">
+            Activity{" "}
+            <Range
+              range={range}
+              onChange={(range) => update({ ...config, range })}
+            />
+          </div>
+          <div className="checks">
+            {fields.map((k) => (
+              <label key={k}>
+                <input
+                  type="checkbox"
+                  checked={show(k)}
+                  disabled={show(k) && visible.length === 1}
+                  onChange={() =>
+                    update({
+                      ...config,
+                      visible: show(k)
+                        ? visible.filter((f) => f !== k)
+                        : [...visible, k],
+                    })
+                  }
+                />
+                {k}
+              </label>
+            ))}
+          </div>
           <button
             className="primary"
             disabled={busy}
@@ -383,6 +460,8 @@ function App() {
   );
   const [config, update] = useState({
     name: "",
+    scene: "original",
+    range: [0, 11],
     color: colors[0],
     visible: fields,
   });
@@ -420,7 +499,7 @@ function App() {
       </header>
       <main className="wrap">
         <div className="hero">
-          <Scene />
+          <Background scene={config.scene} color={config.color} />
           <h1>
             <Title />
           </h1>
@@ -473,7 +552,11 @@ function App() {
           </button>
         </div>
         <Metrics s={s} />
-        <Activity s={s} />
+        <Activity
+          s={s}
+          range={config.range}
+          onChange={(range) => update({ ...config, range })}
+        />
         <div className="bottom">
           <Bars s={s} mode={mode} setMode={setMode} />
           <Providers s={s} />

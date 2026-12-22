@@ -20,7 +20,31 @@ try {
   await p.getByLabel("Monthly metric").selectOption("Active days");
   await p.getByLabel("Provider", { exact: true }).selectOption("cursor");
   await p.getByLabel("Provider", { exact: true }).selectOption("");
+  const grid = p.locator("main .grid i");
+  assert.equal(
+    await grid.count(),
+    new Date(Date.UTC(new Date().getUTCFullYear(), 1, 29)).getUTCMonth() === 1
+      ? 366
+      : 365,
+  );
+  const totals = await p.locator("main .metrics").innerText();
+  await p.getByLabel("Start month").selectOption("7");
+  assert.equal(await grid.count(), 153);
+  assert.equal(await p.locator("main .metrics").innerText(), totals);
+  await p.getByLabel("End month").selectOption("7");
+  assert.equal(await grid.count(), 31);
+  await p.getByLabel("End month").selectOption("11");
   await p.getByText("Customize", { exact: true }).click({ timeout: 3000 });
+  await p.locator(".options").getByLabel("Start month").selectOption("11");
+  assert.equal(await p.locator("article .grid i").count(), 31);
+  await p.locator(".options").getByLabel("Start month").selectOption("7");
+  await p.getByRole("button", { name: "Kyoto dusk" }).click();
+  await p.getByLabel("Tagline ideas").selectOption({ index: 1 });
+  assert.equal(await p.locator("article .grid i").count(), 153);
+  assert.equal(
+    await p.locator("article .caption").innerText(),
+    "I came. I saw. I prompted.",
+  );
   await p.getByRole("checkbox", { name: "Requests" }).uncheck();
   const download = p.waitForEvent("download", { timeout: 8000 });
   await p.getByText("Download PNG").click();

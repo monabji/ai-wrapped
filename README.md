@@ -39,3 +39,9 @@ File imports run in the browser. Local scans run on the local Node server after 
 Run `npm test` for fixture tests. Run `npm run smoke` for a Chromium check of filters, customization, downloads, mobile layout, CSV import and persistence. Set CHROMIUM to a browser executable or install Playwright Chromium with `npx playwright install chromium`.
 
 Provider icons come from LobeHub Icons under the [MIT license](public/icons-license.txt).
+
+## Personalizing a card
+
+Choose the first and last month in Activity or Customize. The graph shows both months in full and keeps the year's color scale. Other metrics and charts still describe the entire year. Select January and December to reset the range.
+
+Customize offers nine backgrounds. The original sunset uses the accent color. The eight additional scenes are stills from [ascii.rest](https://ascii.rest/) by bas3line under the [MIT license](public/ascii-rest-license.txt). Run `npm run scenes` with Chromium to regenerate them locally. The Tagline ideas menu includes usage-based suggestions and editable captions.
