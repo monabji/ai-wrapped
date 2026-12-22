@@ -96,7 +96,7 @@ export function Title() {
   const ref = useRef();
   useLayoutEffect(() => {
     const ctx = ref.current.getContext("2d");
-    const rows = banner("TOKENFLEX", {
+    const rows = banner("AI WRAPPED", {
       font: "bold",
       pixel: 1,
       fill: "█",
@@ -127,7 +127,7 @@ export function Title() {
   return (
     <canvas
       role="img"
-      aria-label="TokenFlex"
+      aria-label="AI Wrapped"
       className="title"
       ref={ref}
       width="1520"

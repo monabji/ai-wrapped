@@ -39,7 +39,7 @@ async function run() {
     !args.cursor
   )
     throw Error("Supply --file with a usage export");
-  const out = resolve(args.output || "tokenflex-" + year + ".png");
+  const out = resolve(args.output || "ai-wrapped-" + year + ".png");
   if (!out.endsWith(".png") || existsSync(out))
     throw Error("Choose a new PNG path with --output");
   const data = {};

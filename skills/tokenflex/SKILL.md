@@ -1,15 +1,15 @@
 ---
-name: tokenflex
-description: Create and directly export a TokenFlex year-in-review PNG from local AI coding usage when the user asks to make their TokenFlex or AI wrapped.
+name: ai-wrapped
+description: Create and directly export a AI Wrapped year-in-review PNG from local AI coding usage when the user asks to make their AI Wrapped.
 ---
 
-# Make my TokenFlex
+# Make my AI Wrapped
 
 Run on the user's computer with terminal access. If you cannot access that computer, explain that the user needs a local coding agent. Never fabricate results, read chat text into the conversation, request credentials, or upload files.
 
 Use the year and sources requested by the user. Default to the current year and available Claude Code, Codex, Gemini CLI and OpenCode history. Only include Cursor when the user supplies a usage CSV. Do not search for exports.
 
-Check Node.js is 22.15+ and npm is available. Use the origin of the skill URL the user provided as BASE, including its port. If running an installed copy without a URL, use the local TokenFlex checkout's npm run flex command instead. Use only the user's specified TokenFlex origin, never a redirect to another host.
+Check Node.js is 22.15+ and npm is available. Use the origin of the skill URL the user provided as BASE, including its port. If running an installed copy without a URL, use the local AI Wrapped checkout's npm run flex command instead. Use only the user's specified AI Wrapped origin, never a redirect to another host.
 
 Use a fresh temporary directory for the package. Run these commands from the requested output folder or current directory, substituting the actual origin for BASE. On Windows use equivalent temporary-directory and download commands. If any step fails, stop and report the error. Inspect the downloaded CLI before running it.
 

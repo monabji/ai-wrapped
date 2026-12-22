@@ -1,4 +1,4 @@
-# TokenFlex
+# AI Wrapped
 
 A local dashboard with a daily activity calendar, monthly line and bar charts, provider and model shares, streaks and an editable 1080 × 1920 PNG. The terminal interface uses [ascii.rest](https://ascii.rest) banners, dividers and animated pieces. Usage charts render character traces and shaded block glyphs from the selected data.
 
@@ -56,9 +56,9 @@ New local scans also aggregate tokens into four six-hour intervals in device tim
 
 ## Static hosting
 
-Run `npm run build:public` and upload only the contents of `dist/hosted` to your static host. For Cloudflare Pages Direct Upload, zip those contents with index.html at the archive root. Rebuild after local builds, which reset dist. This variant accepts user-selected files in the browser, omits API key forms and local scans, and prints the current hostname on exported cards. No backend or secrets are required. Keep third-party scripts away from pages that process private files.
+Run `npm run build:public` and upload only the contents of `dist/hosted` to your static host. For Cloudflare Pages Direct Upload, zip those contents with index.html at the archive root. Rebuild after local builds, which reset dist. This variant accepts user-selected files in the browser, omits API key forms and local scans, and prints tokenflex.top in the footer on exported cards. No backend or secrets are required. Keep third-party scripts away from pages that process private files.
 
-## TokenFlex agent export
+## AI Wrapped agent export
 
 Run `npm run build:public` to bundle the hosted app, skill and agent package. The site offers a copyable prompt pointing to its own `/skill.md`. For local development build the package before starting Vite. Rebuild after changes. For direct use from a checkout, run `npm run flex -- --year 2026`. It requires Node 22.15+ and Chrome or Chromium (set CHROMIUM to the executable if needed). The renderer intercepts requests locally and never needs to contact the live site. The command refuses to overwrite an existing PNG.
 

@@ -39,7 +39,7 @@ function Brand() {
   return (
     <b className="brand">
       <Glyph>{">_"}</Glyph>
-      token<span>.</span>flex
+      ai<span>.</span>wrapped
     </b>
   );
 }
@@ -346,7 +346,7 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
         style: { transform: "none" },
       });
       if (!blob) throw Error();
-      const file = new File([blob], "tokenflex-" + s.year + ".png", {
+      const file = new File([blob], "ai-wrapped-" + s.year + ".png", {
         type: "image/png",
       });
       if (share && navigator.canShare?.({ files: [file] }))
@@ -372,7 +372,6 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
           <article ref={ref} style={{ "--accent": color }}>
             <div className="row">
               <Brand />
-              {fileOnly && <small>{location.hostname}</small>}
               {s.year}
               {demoMode ? " / DEMO" : ""}
             </div>
@@ -405,6 +404,7 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
               </div>
             )}
             {show("Top 3 models") && <Models s={s} />}
+            <footer className="cardDomain">tokenflex.top</footer>
           </article>
         </div>
         <div className="options">
@@ -536,13 +536,13 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
     </Modal>
   );
 }
-function AgentPrompt({ year }) {
+function StartOptions({ year, sample, connect }) {
   const [copied, setCopied] = useState(false);
   const input = useRef();
   const prompt =
     "Make my " +
     year +
-    " TokenFlex and export the PNG. Follow " +
+    " AI Wrapped and export the PNG. Follow " +
     location.origin +
     "/skill.md";
   async function copy() {
@@ -551,29 +551,68 @@ function AgentPrompt({ year }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
+      input.current.closest("details").open = true;
       input.current.focus();
       input.current.select();
     }
   }
   return (
-    <div className="agentPrompt">
-      <div>
-        Paste into your local coding agent{" "}
-        <a href="/skill.md" target="_blank" rel="noreferrer">
-          [ skill.md ]
-        </a>
+    <section className="startOptions" aria-label="Create your AI Wrapped">
+      <div className="panel startPath">
+        <h2>
+          <Glyph>{">_"}</Glyph>Generate with one prompt
+        </h2>
+        <p>Paste into Claude Code, Codex or Gemini CLI to save a PNG.</p>
+        <div className="startAction">
+          <button className="primary" onClick={copy} aria-live="polite">
+            {copied ? "Copied ✓" : "Copy prompt"}
+          </button>
+          <details>
+            <summary>View prompt</summary>
+            <textarea
+              readOnly
+              aria-label="Agent prompt"
+              ref={input}
+              value={prompt}
+              onFocus={(e) => e.target.select()}
+            />
+          </details>
+        </div>
       </div>
-      <div>
-        <input
-          readOnly
-          aria-label="Agent prompt"
-          ref={input}
-          value={prompt}
-          onFocus={(e) => e.target.select()}
-        />
-        <button onClick={copy}>{copied ? "Copied" : "Copy prompt"}</button>
+      <span className="either">OR</span>
+      <div className="panel startPath">
+        <h2>
+          <Glyph>{"::"}</Glyph>
+          {sample ? "Choose a provider" : "Connected sources"}
+        </h2>
+        <p>
+          {fileOnly
+            ? "Import a usage file to explore your stats and customize your card."
+            : "Read local logs, use an API key or import a usage file."}
+        </p>
+        <div className="startAction">
+          <button className="primary" onClick={connect}>
+            {sample
+              ? fileOnly
+                ? "Import usage"
+                : "Connect providers"
+              : "Manage providers"}
+          </button>
+          <div className="providerPreview" aria-label="Supported providers">
+            {[
+              "claude-local",
+              "codex-local",
+              "cursor",
+              "gemini-local",
+              "antigravity",
+            ].map((id) => (
+              <Logo key={id} id={id} />
+            ))}
+            <small>+{Object.keys(sources).length - 6}</small>
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 function App() {
@@ -627,14 +666,14 @@ function App() {
             <Glyph>{"●"}</Glyph>
             {sample ? "Demo data" : "Your data"}
           </span>
-          <button onClick={() => open("connect")}>
-            <Glyph>{"+"}</Glyph>
-            {sample
-              ? fileOnly
-                ? "Import usage"
-                : "Connect providers"
-              : "Manage providers"}
-          </button>
+          <a
+            className="skillLink"
+            href="/skill.md"
+            target="_blank"
+            rel="noreferrer"
+          >
+            [ skill.md ]
+          </a>
         </div>
       </header>
       <main className="wrap" style={{ "--accent": config.color }}>
@@ -676,7 +715,12 @@ function App() {
             Your year in AI, visualized.<span>█</span>
           </p>
         </div>
-        <AgentPrompt year={year} />
+        <StartOptions
+          key={year}
+          year={year}
+          sample={sample}
+          connect={() => open("connect")}
+        />
         <div className="toolbar row">
           <label>
             <Glyph>{"#"}</Glyph>

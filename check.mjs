@@ -86,6 +86,7 @@ try {
   await square(grid);
   await p.getByLabel("End month", { exact: true }).selectOption("11");
   await p.getByText("Customize", { exact: true }).click({ timeout: 3000 });
+  assert.equal(await p.locator("article footer").innerText(), "tokenflex.top");
   await p
     .locator(".options")
     .getByLabel("Start month", { exact: true })
