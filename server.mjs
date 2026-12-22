@@ -30,13 +30,17 @@ const localDate = (ms) => {
 function rowSet(year) {
   const rows = new Map();
   return {
-    add(date, model, tokens, requests) {
+    add(date, model, tokens, requests, localTime) {
       if (!date.startsWith(`${year}-`) || (!tokens && !requests)) return;
       model = String(model || "unknown");
       const key = `${date}\0${model}`;
       const row = rows.get(key) ?? { date, tokens: 0, requests: 0, model };
       row.tokens += tokens;
       row.requests += requests;
+      if (localTime !== undefined) {
+        row.timeBands ??= [0, 0, 0, 0];
+        row.timeBands[Math.floor(new Date(localTime).getHours() / 6)] += tokens;
+      }
       rows.set(key, row);
     },
     list: () =>
@@ -503,7 +507,7 @@ async function codexLocal({ rows }) {
     while (skip < events.length && events[skip].key === inherited[skip]?.key)
       skip++;
     for (const e of events.slice(skip))
-      if (e.time) rows.add(localDate(e.time), e.model, e.tokens, 1);
+      if (e.time) rows.add(localDate(e.time), e.model, e.tokens, 1, e.time);
   }
 }
 
@@ -567,7 +571,7 @@ async function claudeLocal({ rows }) {
     for (const [key, value] of messages) keepLargest(all, key, value);
   }
   for (const m of all.values())
-    rows.add(localDate(m.time), m.model, m.tokens, 1);
+    rows.add(localDate(m.time), m.model, m.tokens, 1, m.time);
 }
 
 async function opencodeLocal({ year, rows }) {
@@ -625,7 +629,7 @@ async function opencodeLocal({ year, rows }) {
           const key = [m.time, m.model, ...counts].join();
           if (!tokens || !m.time || seen.has(key)) continue;
           seen.add(key);
-          rows.add(localDate(m.time), m.model, tokens, 1);
+          rows.add(localDate(m.time), m.model, tokens, 1, m.time);
         }
       }
     } finally {

@@ -8,10 +8,20 @@ import {
   ChartColumn,
   ChartLine,
   Cpu,
+  Sparkles,
+  Clock3,
+  Trophy,
   Grid2X2,
   Boxes,
 } from "lucide-react";
-import { sources, months, compact } from "./stats";
+import {
+  sources,
+  months,
+  compact,
+  shortDate,
+  summarizeDays,
+  weekdays,
+} from "./stats";
 export function Logo({ id }) {
   const icon = sources[id][1];
   return icon ? <img width="20" alt="" src={"/" + icon + ".svg"} /> : <Boxes />;
@@ -89,6 +99,38 @@ export function Activity({ s, range, onChange }) {
   );
   const cols = Math.ceil((pad + days.length) / 7);
   const max = Math.max(1, ...s.days.map((d) => d.value || 0));
+  const summary = summarizeDays(days);
+  const { peakDay, active, tokens, averages, streak } = summary;
+  const band =
+    cols <= 11
+      ? "brief"
+      : cols <= 24
+        ? "medium"
+        : cols <= 35
+          ? "long"
+          : "yearly";
+  const maximum = Math.max(1, ...averages);
+  const records =
+    start === 0 && end === 11
+      ? [
+          ["Peak date", shortDate(peakDay?.date)],
+          ["Top weekday", summary.peakWeekday || "—"],
+          [
+            "Weekend",
+            summary.weekendShare === null ? "—" : summary.weekendShare + "%",
+          ],
+          [
+            "Per active day",
+            active ? compact(Math.round(tokens / active)) : "—",
+          ],
+        ]
+      : [
+          ["Active days", active],
+          ["Tokens", compact(tokens)],
+          ["Peak date", shortDate(peakDay?.date)],
+          ["Best streak", streak + "d"],
+        ];
+
   return (
     <section className="panel activity">
       <h2>
@@ -110,79 +152,95 @@ export function Activity({ s, range, onChange }) {
           More
         </span>
       </h2>
-      <div
-        className={"period" + (cols < 35 ? " partial" : "")}
-        style={{ "--weeks": cols }}
-      >
-        <div className={"calendar" + (end - start < 8 ? " short" : "")}>
-          <div className="axis">
-            <span>Mon</span>
-            <span>Wed</span>
-            <span>Fri</span>
+      <div className={"period " + band} style={{ "--weeks": cols }}>
+        <div className="activityCharts">
+          <div className={"calendar" + (end - start < 8 ? " short" : "")}>
+            <div className="axis">
+              <span>Mon</span>
+              <span>Wed</span>
+              <span>Fri</span>
+            </div>
+            <div className="year">
+              <div className="months">
+                {months.map(
+                  (m, i) =>
+                    i >= start &&
+                    i <= end && (
+                      <span
+                        key={m}
+                        style={{
+                          left:
+                            (Math.floor(
+                              (pad + (Date.UTC(s.year, i) - first) / 86400000) /
+                                7,
+                            ) *
+                              100) /
+                              cols +
+                            "%",
+                        }}
+                      >
+                        {m}
+                      </span>
+                    ),
+                )}
+              </div>
+              <div
+                className="grid"
+                style={{ gridTemplateColumns: "repeat(" + cols + ",1fr)" }}
+              >
+                {Array.from({ length: pad }, (_, i) => (
+                  <b key={i} />
+                ))}
+                {days.map(({ date, value }) => (
+                  <i
+                    key={date}
+                    className={
+                      "level" +
+                      (value === undefined
+                        ? 0
+                        : 1 + Math.floor(3.99 * Math.sqrt(value / max)))
+                    }
+                    data-tip={
+                      date +
+                      " · " +
+                      (value || 0).toLocaleString("en-US") +
+                      " tokens"
+                    }
+                  />
+                ))}
+              </div>
+            </div>
           </div>
-          <div className="year">
-            <div className="months">
-              {months.map(
-                (m, i) =>
-                  i >= start &&
-                  i <= end && (
-                    <span
-                      key={m}
+          {band !== "yearly" && (
+            <div className="weekday">
+              <small>Tokens / active day</small>
+              {[6, 0, 1, 2, 3, 4, 5].map((i) => (
+                <div key={i}>
+                  <span>{weekdays[i]}</span>
+                  <div>
+                    <b
                       style={{
-                        left:
-                          (Math.floor(
-                            (pad + (Date.UTC(s.year, i) - first) / 86400000) /
-                              7,
-                          ) *
-                            100) /
-                            cols +
-                          "%",
+                        width: ((averages[i] || 0) * 100) / maximum + "%",
                       }}
-                    >
-                      {m}
-                    </span>
-                  ),
-              )}
-            </div>
-            <div
-              className="grid"
-              style={{ gridTemplateColumns: "repeat(" + cols + ",1fr)" }}
-            >
-              {Array.from({ length: pad }, (_, i) => (
-                <b key={i} />
-              ))}
-              {days.map(({ date, value }) => (
-                <i
-                  key={date}
-                  className={
-                    "level" +
-                    (value === undefined
-                      ? 0
-                      : 1 + Math.floor(3.99 * Math.sqrt(value / max)))
-                  }
-                  data-tip={
-                    date +
-                    " · " +
-                    (value || 0).toLocaleString("en-US") +
-                    " tokens"
-                  }
-                />
+                    />
+                  </div>
+                  <span>
+                    {averages[i] === null
+                      ? "—"
+                      : compact(Math.round(averages[i]))}
+                  </span>
+                </div>
               ))}
             </div>
-          </div>
+          )}
         </div>
-        {cols < 35 && (
-          <div className="periodStats">
-            <span>
-              <b>{days.filter((d) => d.value !== undefined).length}</b> Active
-              days
+        <div className="periodStats">
+          {records.map(([name, value]) => (
+            <span key={name}>
+              {name} <b>{value}</b>
             </span>
-            <span>
-              <b>{compact(days.reduce((sum, d) => sum + (d.value || 0), 0))}</b>{" "}
-              Tokens
-            </span>
-          </div>
-        )}
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -240,6 +298,12 @@ export function Monthly({ s, mode, setMode, config, update }) {
       <h2>
         {line ? <ChartLine /> : <ChartColumn />}
         Monthly usage{" "}
+        {!setMode && (
+          <small className="chartDates">
+            {months[start]}
+            {start !== end && " – " + months[end]}
+          </small>
+        )}
         <small>
           {setMode ? (
             <label>
@@ -367,6 +431,104 @@ export function Models({ s }) {
           </div>
         );
       })}
+    </section>
+  );
+}
+
+export function Highlights({ s, sample }) {
+  const covered = s.timeBands.reduce((a, b) => a + b, 0);
+  const lines = [
+    [
+      "Peak day",
+      s.peakDay
+        ? shortDate(s.peakDay.date) +
+          " · " +
+          compact(s.peakDay.value) +
+          " tokens"
+        : "—",
+    ],
+    [
+      "Longest streak",
+      s.streak
+        ? shortDate(s.streakStart) +
+          (s.streak > 1 ? " – " + shortDate(s.streakEnd) : "")
+        : "—",
+    ],
+    ["Most tokens by weekday", s.peakWeekday || "—"],
+    [
+      "Weekend share",
+      s.weekendShare === null ? "—" : s.weekendShare + "% of tokens",
+    ],
+    [
+      "Tokens per active day",
+      s.active ? Math.round(s.tokens / s.active).toLocaleString("en-US") : "—",
+    ],
+    ["Peak month", s.peak || "—"],
+    ["Models used", s.modelCount],
+    ["First activity", shortDate(s.first)],
+    ["Last activity", shortDate(s.last)],
+  ];
+  if (s.topTen !== null) lines.push(["Top 10 days", s.topTen + "% of tokens"]);
+  return (
+    <>
+      <div className={"insights" + (covered ? " timed" : "")}>
+        <section className="panel">
+          <h2>
+            <Sparkles />
+            Year highlights <small>{s.year}</small>
+          </h2>
+          <dl>
+            {lines.map(([title, value]) => (
+              <div key={title}>
+                <dt>{title}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        {covered > 0 && <TimeOfDay s={s} sample={sample} />}
+      </div>
+      <section className="panel leaders">
+        <h2>
+          <Trophy />
+          Top model by month<small>Token share</small>
+        </h2>
+        <div>
+          {s.leaders.map((leader, i) => (
+            <div key={i}>
+              <small>{months[i]}</small>
+              <b>{leader?.model || "—"}</b>
+              {leader && <span>{leader.share}%</span>}
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+
+export function TimeOfDay({ s, sample }) {
+  const covered = s.timeBands.reduce((a, b) => a + b, 0);
+  if (!covered) return null;
+  return (
+    <section className="panel timing">
+      <h2>
+        <Clock3 />
+        When tokens were used
+      </h2>
+      {["00–06", "06–12", "12–18", "18–24"].map((label, i) => (
+        <div key={i}>
+          <span>{label}</span>
+          <div>
+            <b style={{ width: (100 * s.timeBands[i]) / covered + "%" }} />
+          </div>
+          <span>{Math.round((100 * s.timeBands[i]) / covered)}%</span>
+        </div>
+      ))}
+      <small>
+        {sample ? "Demo" : "Local scans"} · Device time · {compact(covered)} of{" "}
+        {compact(s.tokens)} tokens
+      </small>
     </section>
   );
 }

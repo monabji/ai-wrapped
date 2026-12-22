@@ -16,10 +16,12 @@ import {
 } from "lucide-react";
 
 import { Title, Scene } from "./art";
-import { scenes } from "./scenes";
+import { scenes, tints } from "./scenes";
 import {
   Range,
   Activity,
+  Highlights,
+  TimeOfDay,
   Monthly,
   ChartControls,
   Models,
@@ -28,7 +30,7 @@ import {
   Logo,
   metrics,
 } from "./charts";
-import { compact, demo, sources, analyze } from "./stats";
+import { shortDate, compact, demo, sources, analyze } from "./stats";
 import { importFiles } from "./imports";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
@@ -178,7 +180,7 @@ function Connect({ year, data, save, close }) {
                         "codex-local": "~/.codex sessions",
                         "opencode-local": "the local OpenCode database",
                       }[id] +
-                      " on this computer. Only daily usage totals and model names reach the dashboard."
+                      " on this computer. Only model names and usage totals grouped by date and six-hour interval reach the dashboard."
                     : "Use a " +
                       (id === "xai"
                         ? "team management key"
@@ -244,13 +246,14 @@ function Background({ scene, color }) {
     <img className="landscape" src={"/scenes/" + scene + ".webp"} alt="" />
   );
 }
-function Backdrop({ scene, color }) {
+function Panorama({ scene, color }) {
   return (
-    <div aria-hidden="true" className="backdrop">
+    <div
+      className="panorama"
+      aria-hidden="true"
+      style={{ "--tint": tints[scene] || color }}
+    >
       <Background scene={scene} color={color} />
-      <div className="panorama">
-        <Background scene={scene} color={color} />
-      </div>
     </div>
   );
 }
@@ -260,6 +263,8 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
   const [busy, setBusy] = useState(false),
     [error, fail] = useState("");
   const { name, color, visible, scene, range } = config;
+  const timed = s.timeBands.some(Boolean);
+  const showTiming = timed && config.timing;
   const ideas = [
     "I came. I saw. I prompted.",
     "One more prompt before bed.",
@@ -271,7 +276,18 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
     compact(s.tokens) + " tokens later…",
     s.active + " days of asking why.",
     s.streak + " days. One very long streak.",
-    s.peak + " was my power month.",
+    ...(s.peak ? [s.peak + " was my power month."] : []),
+    ...(s.peakDay
+      ? [
+          shortDate(s.peakDay.date) +
+            " · " +
+            compact(s.peakDay.value) +
+            " tokens in a day.",
+        ]
+      : []),
+    ...(s.topTen !== null
+      ? [s.topTen + "% of my tokens in just 10 days."]
+      : []),
   ];
 
   useEffect(() => {
@@ -331,8 +347,7 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
               {s.year}
               {demoMode ? " / DEMO" : ""}
             </div>
-            <Backdrop scene={scene} color={color} />
-            <div className="sky" />
+            <Panorama scene={scene} color={color} />
             <Title />
             <div className="caption">
               {name || "My year in AI"}
@@ -340,9 +355,12 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
             </div>
             {metrics.some(show) && <Metrics s={s} show={show} />}
             {show("Activity") && <Activity s={s} range={range} />}
-            {show("Monthly usage") && (
-              <Monthly s={s} mode={mode} config={config} />
-            )}
+            {show("Monthly usage") &&
+              (showTiming ? (
+                <TimeOfDay s={s} sample={demoMode} />
+              ) : (
+                <Monthly s={s} mode={mode} config={config} />
+              ))}
             {show("Providers") && (
               <div className="mini">
                 {s.breakdown.map(({ id, total }) => (
@@ -422,7 +440,29 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
             />
           </div>
           <div className="subhead">
-            Monthly <ChartControls config={config} update={update} />
+            {timed ? (
+              <label className="ideas">
+                {showTiming ? "Time of day" : "Monthly"}
+                <ChevronDown />
+                <select
+                  aria-label="Card chart"
+                  value={showTiming ? "time" : "month"}
+                  onChange={(e) =>
+                    update({ ...config, timing: e.target.value === "time" })
+                  }
+                >
+                  <option value="month">Monthly usage</option>
+                  <option value="time">Time of day</option>
+                </select>
+              </label>
+            ) : (
+              "Monthly"
+            )}{" "}
+            {showTiming ? (
+              <small>Device time · {s.year}</small>
+            ) : (
+              <ChartControls config={config} update={update} />
+            )}
           </div>
           <div className="checks">
             {fields.map((k) => (
@@ -440,7 +480,7 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
                     })
                   }
                 />
-                {k}
+                {showTiming && k === "Monthly usage" ? "Time of day" : k}
               </label>
             ))}
           </div>
@@ -500,7 +540,6 @@ function App() {
   const edit = () => open("edit");
   return (
     <>
-      <Backdrop scene={config.scene} color={config.color} />
       <header>
         <div className="wrap row">
           <Brand />
@@ -516,6 +555,7 @@ function App() {
       </header>
       <main className="wrap">
         <div className="hero">
+          <Panorama scene={config.scene} color={config.color} />
           <h1>
             <Title />
           </h1>
@@ -584,20 +624,7 @@ function App() {
           <Providers s={s} />
           <Models s={s} />
         </div>
-        <div className="facts panel">
-          <span>
-            Models used <b>{s.modelCount}</b>
-          </span>
-          <span>
-            Peak month <b>{s.peak}</b>
-          </span>
-          <span>
-            Tokens per active day{" "}
-            <b>
-              {Math.round(s.tokens / (s.active || 1)).toLocaleString("en-US")}
-            </b>
-          </span>
-        </div>
+        <Highlights s={s} sample={sample} />{" "}
         <footer>
           Local scans use device time · APIs use UTC ·{" "}
           {sample

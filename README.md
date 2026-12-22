@@ -46,4 +46,10 @@ Choose the first and last month separately for Activity and Monthly usage, eithe
 
 The summary, provider shares and top three models cover the selected year and provider filter. Model rankings combine matching model names across providers. Each percentage uses all tokens in the selection, including those outside the top three.
 
-Customize offers nine full-page backgrounds that also fill the vertical export. The original sunset uses the accent color. The eight additional scenes are stills from [ascii.rest](https://ascii.rest/) by bas3line under the [MIT license](public/ascii-rest-license.txt). Run `npm run scenes` with Chromium to regenerate them locally. The Tagline ideas menu includes usage-based suggestions and editable captions.
+Customize offers nine framed scenes for the dashboard and vertical export. The original sunset uses the accent color. The eight additional scenes are stills from [ascii.rest](https://ascii.rest/) by bas3line under the [MIT license](public/ascii-rest-license.txt). Run `npm run scenes` with Chromium to regenerate them locally. The Tagline ideas menu includes usage-based suggestions and editable captions.
+
+## Reading the highlights
+
+The calendar summary follows the Activity range. For shorter ranges, space permitting, the bars beside the calendar show tokens per active day for each weekday. Missing days do not lower those averages. Peak date and most-used weekday use total tokens. Weekend share counts Saturday and Sunday tokens. The ten biggest days appear as a share only after 30 active dates. Monthly leaders are ranked by tokens within each month, including the partial current month.
+
+New local scans also aggregate tokens into four six-hour intervals in device time. The dashboard shows coverage for these scans, and Customize can swap the monthly chart for a time-of-day chart. Rescan older local sources to get this breakdown. Files and remote sources contribute to annual totals but do not supply time bands. The chart describes token usage, including unattended agents.

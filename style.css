@@ -72,7 +72,6 @@ h2,
 label,
 .legend,
 .provider,
-.facts,
 .colors,
 .mini,
 .mini span,
@@ -204,8 +203,7 @@ footer,
   font-size: 14px;
 }
 .activity,
-.bottom,
-.facts {
+.bottom {
   margin-top: 18px;
 }
 h2 {
@@ -395,16 +393,6 @@ i {
 .provider:first-of-type img {
   filter: brightness(0) saturate(100%) invert(61%) sepia(44%) saturate(2841%)
     hue-rotate(326deg);
-}
-.facts {
-  justify-content: space-between;
-  color: var(--muted);
-  gap: 15px;
-  flex-wrap: wrap;
-  overflow-wrap: anywhere;
-}
-.facts b {
-  color: white;
 }
 footer {
   text-align: center;
@@ -931,74 +919,6 @@ article .caption {
     gap: 5px;
   }
 }
-/* Keep the scene in the same stacking context as the panels for PNG export. */
-#root,
-article {
-  position: relative;
-  isolation: isolate;
-}
-.backdrop {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  z-index: -1;
-  pointer-events: none;
-  background: #101011;
-}
-.backdrop :is(canvas, img) {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 57% center;
-  mask: none;
-  border-radius: 0;
-  z-index: 0;
-}
-.backdrop:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(90deg, #0c0d10be, transparent 80%),
-    linear-gradient(#090a0d55, #090a0d26 27%, #0a0b0eb0 60%, #0c0d10a6);
-}
-header {
-  background: #0f1013ab;
-}
-.panel {
-  background: #151519da;
-  border-color: #ffffff24;
-}
-article .backdrop {
-  position: absolute;
-}
-article .backdrop:after {
-  background: linear-gradient(
-    #08090b60,
-    #08090b26 15%,
-    #08090b88 28%,
-    #08090b40 90%,
-    #08090b70
-  );
-}
-article .panel {
-  background: #101117c9;
-}
-article .sky {
-  height: 98px;
-  flex-shrink: 3;
-}
-article .caption,
-article .row,
-.mini,
-.hero p,
-footer {
-  text-shadow:
-    0 1px 4px #000,
-    0 1px 10px #000;
-}
 article .title {
   flex-shrink: 0;
 }
@@ -1008,57 +928,6 @@ article .mini {
 }
 article .mini img {
   width: 16px;
-}
-.period {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  justify-content: center;
-}
-.calendar {
-  width: 100%;
-  max-width: calc(var(--weeks) * 25px + 33px);
-  min-width: 0;
-}
-.grid,
-article .grid {
-  height: auto;
-  grid-template-rows: repeat(7, auto);
-}
-.grid i,
-article .grid i {
-  aspect-ratio: 1;
-  width: 100%;
-  height: auto;
-}
-.grid {
-  grid-auto-columns: minmax(0, 1fr);
-}
-.periodStats {
-  display: flex;
-  gap: 18px;
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.periodStats b {
-  display: block;
-  color: white;
-  font-size: 19px;
-  margin-bottom: 4px;
-}
-article .period {
-  gap: 14px;
-}
-article .calendar {
-  max-width: calc(var(--weeks) * 10px);
-}
-article .periodStats {
-  gap: 9px;
-  font-size: 10px;
-}
-article .periodStats b {
-  font-size: 14px;
 }
 article .months {
   height: 19px;
@@ -1225,12 +1094,7 @@ article .panel {
   .bottom {
     grid-template-columns: 1fr;
   }
-  main .periodStats {
-    display: none;
-  }
-  main .calendar {
-    max-width: calc(var(--weeks) * 18px);
-  }
+
   main .grid {
     gap: 1px;
   }
@@ -1254,32 +1118,421 @@ article .panel {
     margin-left: 35px;
   }
 }
-.backdrop > :is(canvas, img) {
-  opacity: 0.52;
+.hero {
+  height: clamp(205px, 24vw, 300px);
+  margin: 15px auto 24px;
 }
 .panorama {
   position: absolute;
-  inset: 0 0 auto;
-  height: min(66vh, 630px);
-  mask-image: linear-gradient(#000 45%, transparent);
-}
-.panorama canvas {
+  right: 0;
+  width: 48%;
+  height: calc(100% - 24px);
+  border-radius: 10px;
+  isolation: isolate;
+  border: 1px solid #ffffff1c;
   background: #101011;
 }
-article .panorama {
-  height: 340px;
-  mask-image: linear-gradient(#000 47%, transparent);
+.panorama:before,
+.panorama:after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
 }
-article .backdrop:after {
-  background: linear-gradient(
-    #08090b70,
-    transparent 12%,
-    #08090ba6 27%,
-    #08090b1a 65%
-  );
+.panorama:before {
+  inset: -50px -4vw;
+  background: radial-gradient(ellipse, var(--tint), transparent 70%);
+  opacity: 0.17;
+}
+.panorama:after {
+  inset: -25px -3vw;
+  background: radial-gradient(circle, var(--tint) 1px, transparent 1.2px) 0
+    0/8px 8px;
+  opacity: 0.16;
+  mask-image: radial-gradient(ellipse, #000 45%, transparent 79%);
+}
+.panorama :is(canvas, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  background: #101011;
+}
+.panorama canvas {
+  object-position: 60% center;
+}
+article {
+  overflow: hidden;
+  gap: 8px;
+}
+article .panorama {
+  position: relative;
+  width: 100%;
+  height: 244px;
+  min-height: 104px;
+  flex: 0 1 244px;
+}
+article .panorama:before,
+article .panorama:after {
+  inset: -15px -24px;
+}
+article > :not(.panorama) {
+  flex: none;
+  position: relative;
+  z-index: 1;
+}
+article .panel {
+  background: #171719;
+}
+article .chartDates {
+  margin: 0;
+}
+article .mini {
+  padding-inline: 3px;
+}
+article .bars .plot {
+  height: 68px;
+}
+article .models h2 {
+  margin-bottom: 4px;
+}
+article .models .rank {
+  margin-top: 6px;
+}
+.activityCharts {
+  display: flex;
+  gap: 24px;
+  align-items: stretch;
+  min-width: 0;
+  flex: 1;
+}
+.period {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.calendar {
+  min-width: 0;
+  flex: 1;
+}
+.period:not(.yearly) .calendar {
+  max-width: calc(var(--weeks) * 26px + 33px);
+}
+.weekday {
+  display: grid;
+  grid-template-rows: 24px repeat(7, 1fr);
+  flex: 1 0 200px;
+  min-width: 0;
+  font-size: 11px;
+  border-left: 1px solid var(--border);
+  padding-left: 22px;
+}
+.weekday small {
+  font-size: 11px;
+}
+.weekday > div,
+.timing > div {
+  display: grid;
+  grid-template-columns: 24px 1fr 48px;
+  gap: 10px;
+  align-items: center;
+  color: var(--muted);
+}
+.weekday > div span:last-child,
+.timing > div span:last-child {
+  color: #ddd;
+  text-align: right;
+}
+.weekday > div div,
+.timing > div div {
+  height: 7px;
+  background: #29292c;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.weekday b,
+.timing b {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.periodStats {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+.periodStats b {
+  color: #eeece9;
+  margin-left: 5px;
+  font-weight: 500;
+}
+main .brief {
+  flex-direction: row;
+}
+main .brief .periodStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: center;
+  gap: 26px 32px;
+  padding: 0 18px 0 32px;
+  border-top: 0;
+  border-left: 1px solid var(--border);
+}
+main .brief .periodStats b {
+  display: block;
+  font-size: 21px;
+  margin: 5px 0 0;
+}
+main .long .calendar {
+  flex: var(--weeks) 0 0;
+}
+main .long .weekday {
+  flex: 10 0 200px;
+}
+main .medium .calendar,
+main .brief .calendar {
+  flex: 1 1 calc(var(--weeks) * 26px + 33px);
+}
+article .period {
+  gap: 7px;
+}
+article .periodStats {
+  padding-top: 6px;
+  font-size: 10px;
+  gap: 4px;
+}
+article .periodStats b {
+  margin-left: 1px;
+}
+article .activityCharts {
+  gap: 10px;
+}
+article .period:not(.yearly) .calendar {
+  flex: 0 1 calc(var(--weeks) * 12px);
+  max-width: none;
+}
+article .long .calendar {
+  flex: 1;
+}
+article .long .weekday {
+  display: none;
+}
+article .weekday {
+  grid-template-rows: 19px repeat(7, 1fr);
+  font-size: 9px;
+  flex: 1 0 126px;
+  padding-left: 8px;
+}
+article .weekday small {
+  font-size: 10px;
+}
+article .weekday > div {
+  grid-template-columns: 18px 1fr 36px;
+  gap: 4px;
+}
+article .weekday > div div {
+  height: 4px;
+}
+article .grid i {
+  aspect-ratio: 1;
+}
+.insights {
+  display: grid;
+  gap: 18px;
+  margin-top: 18px;
+}
+.insights.timed {
+  grid-template-columns: 2fr 1fr;
+}
+.insights dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin: 0;
+}
+.insights dt,
+.timing,
+.leaders {
+  font-size: 12px;
+  color: var(--muted);
+}
+.insights dd {
+  margin: 5px 0 0;
+  font-size: 14px;
+}
+.timing h2,
+.leaders h2 {
+  color: #f3f2ee;
+}
+.timing > div {
+  grid-template-columns: 48px 1fr 40px;
+  margin: 20px 0;
+}
+.timing small {
+  font-size: 11px;
+}
+.leaders {
+  margin-top: 18px;
+}
+.leaders > div {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+.leaders > div > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px;
+  padding: 12px;
+  background: #202023;
+  border-radius: 6px;
+}
+.leaders b {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+  color: #eee;
+  font-weight: 500;
+}
+.leaders span {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--accent);
+}
+@media (max-width: 1060px) {
+  .insights.timed {
+    grid-template-columns: 1fr;
+  }
+  .leaders > div {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  main .brief .periodStats {
+    padding: 0 0 0 16px;
+    gap: 18px;
+  }
+  main .long .weekday {
+    display: none;
+  }
+  main .period.long .calendar {
+    max-width: none;
+  }
+}
+@media (max-width: 800px) {
+  main .brief {
+    flex-direction: column;
+  }
+  main .brief .periodStats {
+    display: flex;
+    border: 0;
+    border-top: 1px solid var(--border);
+    padding: 12px 0 0;
+    gap: 8px;
+  }
+  main .brief .periodStats b {
+    font-size: 14px;
+  }
 }
 @media (max-width: 720px) {
-  #root > .backdrop .panorama {
-    height: 395px;
+  .hero {
+    height: auto;
+    margin: 42px 0 20px;
+    padding: 0;
+  }
+  .hero .panorama {
+    position: relative;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2.35;
+    margin: 0 0 12px;
+  }
+  .hero .panorama:after {
+    display: none;
+  }
+  .hero .panorama:before {
+    inset: -24px -4vw;
+  }
+  .hero .panorama :is(img, canvas) {
+    position: absolute;
+  }
+  main .activityCharts {
+    gap: 10px;
+  }
+  main .medium .weekday {
+    display: none;
+  }
+  main .period:not(.brief) .calendar {
+    max-width: none;
+  }
+  main .brief .calendar {
+    max-width: calc(var(--weeks) * 20px);
+    flex: 1 1 auto;
+  }
+  main .weekday {
+    padding-left: 9px;
+    font-size: 9px;
+    grid-template-rows: 19px repeat(7, 1fr);
+    flex: 1 0 116px;
+  }
+  main .weekday small {
+    font-size: 9px;
+  }
+  main .weekday > div {
+    grid-template-columns: 16px 1fr 33px;
+    gap: 3px;
+  }
+  main .weekday > div div {
+    height: 4px;
+  }
+  main .periodStats {
+    font-size: 10px;
+    gap: 4px;
+  }
+  main .periodStats b {
+    display: block;
+    margin: 4px 0 0;
+    font-size: 14px;
+  }
+  .leaders > div {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .leaders > div > div {
+    padding: 7px;
+    font-size: 10px;
+  }
+  .leaders h2 small {
+    font-size: 10px;
+  }
+  .insights dl {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .insights dt {
+    font-size: 11px;
+  }
+  .insights dd {
+    font-size: 12px;
+  }
+}
+article .timing > div {
+  margin: 7px 0;
+  font-size: 11px;
+}
+article .timing small {
+  font-size: 10px;
+}
+.hero .panorama:before {
+  opacity: 0.29;
+}
+.hero .panorama:after {
+  opacity: 0.23;
+}
+@media (max-width: 460px) {
+  main .period.yearly .periodStats {
+    font-size: 9px;
+    letter-spacing: -0.35px;
   }
 }

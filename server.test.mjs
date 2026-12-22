@@ -8,6 +8,7 @@ import { after, afterEach, before, beforeEach, test } from "node:test";
 import { zstdCompressSync } from "node:zlib";
 import { api } from "./server.mjs";
 
+process.env.TZ = "UTC";
 const realFetch = globalThis.fetch;
 const KEY = "secret-admin-key";
 let server, home, port;
@@ -174,7 +175,15 @@ test("codex: reads plain and compressed logs without repeats or fork history", a
   );
   const { json } = await post({ provider: "codex-local", year: 2026 });
   assert.deepEqual(json, {
-    rows: [{ date: "2026-06-15", tokens: 380, requests: 3, model: "gpt-x" }],
+    rows: [
+      {
+        date: "2026-06-15",
+        tokens: 380,
+        timeBands: [0, 0, 380, 0],
+        requests: 3,
+        model: "gpt-x",
+      },
+    ],
   });
   assert.deepEqual((await post({ provider: "codex-local", year: 2025 })).json, {
     rows: [],
@@ -207,7 +216,15 @@ test("claude: counts each response once", async () => {
   await writeFile(join(dir, "b.jsonl"), lines(entry("m1", 9), entry("m2", 9)));
   const { json, text } = await post({ provider: "claude-local", year: 2026 });
   assert.deepEqual(json, {
-    rows: [{ date: "2026-06-15", tokens: 660, requests: 2, model: "claude-x" }],
+    rows: [
+      {
+        date: "2026-06-15",
+        tokens: 660,
+        timeBands: [0, 0, 660, 0],
+        requests: 2,
+        model: "claude-x",
+      },
+    ],
   });
   assert.doesNotMatch(text, /private/);
 });
@@ -255,7 +272,15 @@ test("opencode: merges both message tables", async () => {
   db.close();
   const { json } = await post({ provider: "opencode-local", year: 2026 });
   assert.deepEqual(json, {
-    rows: [{ date: "2026-06-15", tokens: 30, requests: 2, model: "m" }],
+    rows: [
+      {
+        date: "2026-06-15",
+        tokens: 30,
+        timeBands: [0, 0, 30, 0],
+        requests: 2,
+        model: "m",
+      },
+    ],
   });
 });
 

@@ -55,7 +55,7 @@ export function Scene({ color = "#ff783e" }) {
     let seed = 279;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const draw = (x, y, ch, a, ink = color) => {
-      ctx.globalAlpha = Math.min(1, Math.max(0, a * Math.min(1, x / 155)));
+      ctx.globalAlpha = Math.min(1, Math.max(0, a));
       ctx.fillStyle = ink;
       ctx.fillText(ch, x, y);
     };

@@ -45,3 +45,47 @@ test("ranks models by combined tokens across providers", () => {
   assert.equal(result.modelCount, 4);
   assert.equal(result.tokens, 165);
 });
+test("counts active dates, streak endpoints and weekday usage across leap day", () => {
+  const rows = ["02-28", "02-29", "03-01", "03-03"].map((d, i) => ({
+    date: "2024-" + d,
+    model: "Model",
+    tokens: 10 * (i + 1),
+    requests: 1,
+  }));
+  const s = analyze({ a: rows }, 2024);
+  assert.deepEqual(s.byWeekday, [0, 0, 10, 20, 30, 0, 40]);
+  assert.equal(s.peakWeekday, "Sun");
+  assert.equal(s.weekendShare, 40);
+  assert.equal(s.peakDay.date, "2024-03-03");
+  assert.equal(s.streakStart, "2024-02-28");
+  assert.equal(s.streakEnd, "2024-03-01");
+  assert.equal(s.first, "2024-02-28");
+  assert.equal(s.last, "2024-03-03");
+});
+test("does not invent a peak for missing usage", () => {
+  const s = analyze({}, 2026);
+  assert.equal(s.peakDay, null);
+  assert.equal(s.peakWeekday, null);
+  assert.equal(s.weekendShare, null);
+  assert.equal(s.peak, null);
+});
+test("combines timed and untimed usage without filling missing hours", () => {
+  const row = { date: "2026-03-02", model: "A", tokens: 25, requests: 1 };
+  const s = analyze(
+    {
+      a: [{ ...row, timeBands: [5, 20, 0, 0] }],
+      b: [
+        { ...row, tokens: 75, model: "B" },
+        { ...row, date: "2026-03-09" },
+      ],
+    },
+    2026,
+  );
+  assert.deepEqual(s.timeBands, [5, 20, 0, 0]);
+  assert.equal(s.tokens, 125);
+  assert.equal(s.averages[0], 62.5);
+  assert.equal(s.averages[1], null);
+  assert.deepEqual(s.leaders[2], { model: "B", share: 60 });
+  assert.equal(s.leaders[1], null);
+  assert.equal(s.topTen, null);
+});

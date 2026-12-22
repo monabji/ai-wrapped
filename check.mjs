@@ -41,9 +41,12 @@ try {
   await p.getByRole("button", { name: "Bar chart" }).click();
   assert.equal(await p.locator("main .columns b").count(), 4);
   await p.getByRole("button", { name: "Line chart" }).click();
+  assert.equal(await p.locator(".leaders>div>div").count(), 12);
+  assert.equal(await p.locator("main .timing").count(), 1);
   const totals = await p.locator("main .metrics").innerText();
   await p.getByLabel("Start month", { exact: true }).selectOption("7");
   assert.equal(await grid.count(), 153);
+  assert.equal(await p.locator("main .weekday>div").count(), 7);
   assert.equal(await p.locator("main .metrics").innerText(), totals);
   await p.getByLabel("End month", { exact: true }).selectOption("7");
   assert.equal(await grid.count(), 31);
@@ -67,6 +70,14 @@ try {
     .getByLabel("Monthly End month")
     .selectOption("11");
   assert.equal(await p.locator("article .rank").count(), 3);
+  await p.getByLabel("Card chart").selectOption("time");
+  assert.equal(await p.locator("article .timing>div").count(), 4);
+  await p.getByLabel("Card chart").selectOption("month");
+  assert.ok(
+    await p
+      .locator("article")
+      .evaluate((el) => el.scrollHeight === el.clientHeight),
+  );
   await p.getByRole("button", { name: "Kyoto dusk" }).click();
   await p.getByLabel("Tagline ideas").selectOption({ index: 1 });
   assert.equal(await p.locator("article .grid i").count(), 153);
@@ -103,6 +114,8 @@ try {
   await p.getByText("999", { exact: true }).first().waitFor({ timeout: 2500 });
   await p.reload();
   await p.getByText("Your data").waitFor({ timeout: 2500 });
+  assert.equal(await p.locator(".timing").count(), 0);
+  assert.equal(await p.locator(".leaders b").first().innerText(), "Test");
   await browser.close();
   assert.deepEqual(errors, []);
 } finally {
