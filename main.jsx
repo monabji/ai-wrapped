@@ -20,7 +20,9 @@ import { scenes } from "./scenes";
 import {
   Range,
   Activity,
-  Bars,
+  Monthly,
+  ChartControls,
+  Models,
   Providers,
   Metrics,
   Logo,
@@ -40,7 +42,7 @@ const fields = [
   "Activity",
   "Monthly usage",
   "Providers",
-  "Top model",
+  "Top 3 models",
 ];
 function Brand() {
   return (
@@ -242,6 +244,16 @@ function Background({ scene, color }) {
     <img className="landscape" src={"/scenes/" + scene + ".webp"} alt="" />
   );
 }
+function Backdrop({ scene, color }) {
+  return (
+    <div aria-hidden="true" className="backdrop">
+      <Background scene={scene} color={color} />
+      <div className="panorama">
+        <Background scene={scene} color={color} />
+      </div>
+    </div>
+  );
+}
 function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
   const ref = useRef(),
     box = useRef();
@@ -319,7 +331,8 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
               {s.year}
               {demoMode ? " / DEMO" : ""}
             </div>
-            <Background scene={scene} color={color} />
+            <Backdrop scene={scene} color={color} />
+            <div className="sky" />
             <Title />
             <div className="caption">
               {name || "My year in AI"}
@@ -327,7 +340,9 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
             </div>
             {metrics.some(show) && <Metrics s={s} show={show} />}
             {show("Activity") && <Activity s={s} range={range} />}
-            {show("Monthly usage") && <Bars s={s} mode={mode} />}
+            {show("Monthly usage") && (
+              <Monthly s={s} mode={mode} config={config} />
+            )}
             {show("Providers") && (
               <div className="mini">
                 {s.breakdown.map(({ id, total }) => (
@@ -339,11 +354,7 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
                 ))}
               </div>
             )}
-            {show("Top model") && (
-              <div className="model">
-                Top model <b>{s.top}</b>
-              </div>
-            )}
+            {show("Top 3 models") && <Models s={s} />}
           </article>
         </div>
         <div className="options">
@@ -410,6 +421,9 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
               onChange={(range) => update({ ...config, range })}
             />
           </div>
+          <div className="subhead">
+            Monthly <ChartControls config={config} update={update} />
+          </div>
           <div className="checks">
             {fields.map((k) => (
               <label key={k}>
@@ -462,6 +476,8 @@ function App() {
     name: "",
     scene: "original",
     range: [0, 11],
+    chartRange: [0, 11],
+    chartType: "Line",
     color: colors[0],
     visible: fields,
   });
@@ -484,6 +500,7 @@ function App() {
   const edit = () => open("edit");
   return (
     <>
+      <Backdrop scene={config.scene} color={config.color} />
       <header>
         <div className="wrap row">
           <Brand />
@@ -499,7 +516,6 @@ function App() {
       </header>
       <main className="wrap">
         <div className="hero">
-          <Background scene={config.scene} color={config.color} />
           <h1>
             <Title />
           </h1>
@@ -558,12 +574,19 @@ function App() {
           onChange={(range) => update({ ...config, range })}
         />
         <div className="bottom">
-          <Bars s={s} mode={mode} setMode={setMode} />
+          <Monthly
+            s={s}
+            mode={mode}
+            setMode={setMode}
+            config={config}
+            update={update}
+          />
           <Providers s={s} />
+          <Models s={s} />
         </div>
         <div className="facts panel">
           <span>
-            Top model <b>{s.top}</b>
+            Models used <b>{s.modelCount}</b>
           </span>
           <span>
             Peak month <b>{s.peak}</b>

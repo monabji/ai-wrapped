@@ -27,17 +27,46 @@ try {
       ? 366
       : 365,
   );
+  async function square(locator) {
+    const rect = await locator.first().boundingBox();
+    assert.ok(
+      rect.width > 0 && Math.abs(rect.width - rect.height) < 0.1,
+      JSON.stringify(rect),
+    );
+  }
+  await square(grid);
+  assert.equal(await p.locator("main .rank").count(), 3);
+  await p.getByLabel("Monthly Start month").selectOption("8");
+  assert.equal(await p.locator("main .point").count(), 4);
+  await p.getByRole("button", { name: "Bar chart" }).click();
+  assert.equal(await p.locator("main .columns b").count(), 4);
+  await p.getByRole("button", { name: "Line chart" }).click();
   const totals = await p.locator("main .metrics").innerText();
-  await p.getByLabel("Start month").selectOption("7");
+  await p.getByLabel("Start month", { exact: true }).selectOption("7");
   assert.equal(await grid.count(), 153);
   assert.equal(await p.locator("main .metrics").innerText(), totals);
-  await p.getByLabel("End month").selectOption("7");
+  await p.getByLabel("End month", { exact: true }).selectOption("7");
   assert.equal(await grid.count(), 31);
-  await p.getByLabel("End month").selectOption("11");
+  await square(grid);
+  await p.getByLabel("End month", { exact: true }).selectOption("11");
   await p.getByText("Customize", { exact: true }).click({ timeout: 3000 });
-  await p.locator(".options").getByLabel("Start month").selectOption("11");
+  await p
+    .locator(".options")
+    .getByLabel("Start month", { exact: true })
+    .selectOption("11");
   assert.equal(await p.locator("article .grid i").count(), 31);
-  await p.locator(".options").getByLabel("Start month").selectOption("7");
+  await p
+    .locator(".options")
+    .getByLabel("Start month", { exact: true })
+    .selectOption("7");
+  await square(p.locator("article .grid i"));
+  await p.locator(".options").getByLabel("Monthly End month").selectOption("8");
+  assert.equal(await p.locator("article .point").count(), 1);
+  await p
+    .locator(".options")
+    .getByLabel("Monthly End month")
+    .selectOption("11");
+  assert.equal(await p.locator("article .rank").count(), 3);
   await p.getByRole("button", { name: "Kyoto dusk" }).click();
   await p.getByLabel("Tagline ideas").selectOption({ index: 1 });
   assert.equal(await p.locator("article .grid i").count(), 153);
@@ -56,6 +85,7 @@ try {
   await p.getByText("Export card").click();
   await quick;
   await p.setViewportSize({ width: 390, height: 844 });
+  await square(grid);
   assert.ok(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );

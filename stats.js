@@ -88,7 +88,8 @@ export function analyze(data, year) {
     days,
     monthly,
     breakdown,
-    top: [...models].sort((a, b) => b[1] - a[1])[0]?.[0],
+    modelCount: models.size,
+    topModels: [...models].sort((a, b) => b[1] - a[1]).slice(0, 3),
     peak: months[monthly.indexOf(Math.max(...monthly))],
     year,
   };

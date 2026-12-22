@@ -23,3 +23,25 @@ test("combines providers, counting shared dates only once across leap day", () =
   assert.equal(s.monthly[1], 60);
   assert.equal(s.peak, "Feb");
 });
+test("ranks models by combined tokens across providers", () => {
+  const row = (model, tokens) => ({
+    model,
+    tokens,
+    requests: 1,
+    date: "2026-01-02",
+  });
+  const result = analyze(
+    {
+      a: [row("A", 40), row("B", 65)],
+      b: [row("A", 30), row("C", 10), row("D", 20)],
+    },
+    2026,
+  );
+  assert.deepEqual(result.topModels, [
+    ["A", 70],
+    ["B", 65],
+    ["D", 20],
+  ]);
+  assert.equal(result.modelCount, 4);
+  assert.equal(result.tokens, 165);
+});

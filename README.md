@@ -1,6 +1,6 @@
 # AI Wrapped
 
-A local dashboard with a daily activity calendar, monthly token or active-day bars, provider shares, streaks and an editable 1080 × 1920 PNG. The pixel lettering and ASCII sunset are drawn in code, inspired by [ascii.rest](https://ascii.rest).
+A local dashboard with a daily activity calendar, monthly line and bar charts, provider and model shares, streaks and an editable 1080 × 1920 PNG. The pixel lettering and ASCII sunset are drawn in code, inspired by [ascii.rest](https://ascii.rest).
 
 ## Run locally
 
@@ -42,6 +42,8 @@ Provider icons come from LobeHub Icons under the [MIT license](public/icons-lice
 
 ## Personalizing a card
 
-Choose the first and last month in Activity or Customize. The graph shows both months in full and keeps the year's color scale. Other metrics and charts still describe the entire year. Select January and December to reset the range.
+Choose the first and last month separately for Activity and Monthly usage, either on the dashboard or in Customize. Both endpoints are inclusive. The activity calendar uses square cells and keeps the year's color scale. The monthly chart defaults to a line and can switch to bars. Select January and December to reset either range.
 
-Customize offers nine backgrounds. The original sunset uses the accent color. The eight additional scenes are stills from [ascii.rest](https://ascii.rest/) by bas3line under the [MIT license](public/ascii-rest-license.txt). Run `npm run scenes` with Chromium to regenerate them locally. The Tagline ideas menu includes usage-based suggestions and editable captions.
+The summary, provider shares and top three models cover the selected year and provider filter. Model rankings combine matching model names across providers. Each percentage uses all tokens in the selection, including those outside the top three.
+
+Customize offers nine full-page backgrounds that also fill the vertical export. The original sunset uses the accent color. The eight additional scenes are stills from [ascii.rest](https://ascii.rest/) by bas3line under the [MIT license](public/ascii-rest-license.txt). Run `npm run scenes` with Chromium to regenerate them locally. The Tagline ideas menu includes usage-based suggestions and editable captions.
