@@ -25,6 +25,7 @@ import "@fontsource/ibm-plex-mono/latin-600.css";
 import "./style.css";
 import "./terminal.css";
 
+const fileOnly = import.meta.env.MODE === "hosted";
 const now = new Date().getUTCFullYear();
 const colors = ["#ff783e", "#a796ff", "#71e3af", "#70c5ff", "#ff83af"];
 const fields = [
@@ -77,7 +78,7 @@ function Connect({ year, data, save, close }) {
     fail("");
     try {
       let rows;
-      if (files) rows = await importFiles(files, id, year);
+      if (fileOnly || files) rows = await importFiles(files, id, year);
       else {
         controller.current = new AbortController();
         const res = await fetch("/api/usage", {
@@ -106,13 +107,19 @@ function Connect({ year, data, save, close }) {
     <Modal close={close}>
       <div className="connect">
         <h3>
-          {id ? sources[id][0] : "Connect providers"} · {year}
+          {id
+            ? sources[id][0]
+            : fileOnly
+              ? "Import usage"
+              : "Connect providers"}{" "}
+          · {year}
         </h3>
         {!id ? (
           <>
             <p>
-              Choose a provider to replace the demo with your usage. Add more to
-              combine totals.
+              {fileOnly
+                ? "Select a source and import your usage files. No sign-in required. Only aggregated stats are saved in this browser."
+                : "Choose a provider to replace the demo with your usage. Add more to combine totals."}
             </p>
             {Object.keys(sources).map((k) => (
               <div className="source" key={k}>
@@ -122,11 +129,13 @@ function Connect({ year, data, save, close }) {
                   <small>
                     {data[k]
                       ? "Connected"
-                      : k.endsWith("-local")
-                        ? "Local or file"
-                        : k === "other"
-                          ? "File"
-                          : "API or file"}
+                      : fileOnly
+                        ? "File"
+                        : k.endsWith("-local")
+                          ? "Local or file"
+                          : k === "other"
+                            ? "File"
+                            : "API or file"}
                   </small>
                   <Glyph>{"+"}</Glyph>
                 </button>
@@ -153,7 +162,7 @@ function Connect({ year, data, save, close }) {
               <Glyph>{"←"}</Glyph>
               All providers
             </button>
-            {id !== "other" && (
+            {!fileOnly && id !== "other" && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -195,7 +204,14 @@ function Connect({ year, data, save, close }) {
               {id === "cursor"
                 ? "Export usage CSV from your Cursor dashboard. "
                 : local
-                  ? "Import session JSON or JSONL files. "
+                  ? {
+                      "claude-local":
+                        "Select JSONL session files from ~/.claude/projects. ",
+                      "codex-local":
+                        "Select rollout JSONL files from ~/.codex/sessions. ",
+                      "opencode-local":
+                        "Select exported OpenCode session JSON files. ",
+                    }[id]
                   : ""}
               CSV or JSON with date, tokens, requests and model is also
               supported. Files stay in this browser.
@@ -334,6 +350,7 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
           <article ref={ref} style={{ "--accent": color }}>
             <div className="row">
               <Brand />
+              {fileOnly && <small>{location.hostname}</small>}
               {s.year}
               {demoMode ? " / DEMO" : ""}
             </div>
@@ -547,7 +564,11 @@ function App() {
           </span>
           <button onClick={() => open("connect")}>
             <Glyph>{"+"}</Glyph>
-            {sample ? "Connect providers" : "Manage providers"}
+            {sample
+              ? fileOnly
+                ? "Import usage"
+                : "Connect providers"
+              : "Manage providers"}
           </button>
         </div>
       </header>
@@ -654,7 +675,9 @@ function App() {
         <Highlights s={s} sample={sample} />{" "}
         <footer>
           <Rule index={17} />
-          Local scans use device time · APIs use UTC ·{" "}
+          {fileOnly
+            ? "Processed in your browser · UTC · "
+            : "Local scans use device time · APIs use UTC · "}
           {sample
             ? "Showing sample usage for " + year
             : "Stored on this device"}

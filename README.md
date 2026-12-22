@@ -38,7 +38,7 @@ File imports run in the browser. Local scans run on the local Node server after 
 
 Run `npm test` for fixture tests. Run `npm run smoke` for a Chromium check of filters, customization, downloads, mobile layout, CSV import and persistence. Set CHROMIUM to a browser executable or install Playwright Chromium with `npx playwright install chromium`.
 
-The original provider icons in public are from LobeHub Icons under the [MIT license](public/icons-license.txt). The interface uses text symbols instead.
+The dashboard, connection dialog and share card use SVG provider logos from LobeHub Icons under the [MIT license](public/icons-license.txt).
 
 ## Personalizing a card
 
@@ -53,3 +53,7 @@ Customize offers 15 framed scenes for the dashboard and vertical export. Choose 
 The calendar summary follows the Activity range. For shorter ranges, space permitting, the bars beside the calendar show tokens per active day for each weekday. Missing days do not lower those averages. Peak date and most-used weekday use total tokens. Weekend share counts Saturday and Sunday tokens. The ten biggest days appear as a share only after 30 active dates. Monthly leaders are ranked by tokens within each month, including the partial current month.
 
 New local scans also aggregate tokens into four six-hour intervals in device time. The dashboard shows coverage for these scans, and Customize can swap the monthly chart for a time-of-day chart. Rescan older local sources to get this breakdown. Files and remote sources contribute to annual totals but do not supply time bands. The chart describes token usage, including unattended agents.
+
+## Static hosting
+
+Run `npm run build:public` and upload only the contents of `dist/hosted` to your static host. For Cloudflare Pages Direct Upload, zip those contents with index.html at the archive root. Rebuild after local builds, which reset dist. This variant accepts user-selected files in the browser, omits API key forms and local scans, and prints the current hostname on exported cards. No backend or secrets are required. Keep third-party scripts away from pages that process private files.

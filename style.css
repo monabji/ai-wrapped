@@ -342,6 +342,15 @@ i {
 .columns > div:hover b {
   filter: brightness(1.3);
 }
+.providerLogo {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.mini .providerLogo {
+  width: 1em;
+  height: 1em;
+}
 .provider {
   display: grid;
   grid-template-columns: 20px 95px 1fr 54px 33px;

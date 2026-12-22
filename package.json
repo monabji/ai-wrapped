@@ -8,7 +8,8 @@
     "build": "vite build",
     "start": "WRAPPED_LOCAL=1 vite preview",
     "smoke": "node check.mjs",
-    "scenes": "node render-scenes.mjs"
+    "scenes": "node render-scenes.mjs",
+    "build:public": "vite build --mode hosted --outDir dist/hosted"
   },
   "keywords": [],
   "type": "module",

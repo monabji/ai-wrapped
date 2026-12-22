@@ -9,17 +9,12 @@ import {
   weekdays,
 } from "./stats";
 export function Logo({ id }) {
-  const marks = {
-    "claude-local": "*",
-    "codex-local": ">_",
-    cursor: "◩",
-    "opencode-local": "▢",
-    xai: "╱",
-    openai: "◎",
-    anthropic: "A",
-    other: "~",
-  };
-  return <Glyph>{marks[id]}</Glyph>;
+  const icon = sources[id]?.[1];
+  return icon ? (
+    <img className="providerLogo" src={`/${icon}.svg`} alt="" />
+  ) : (
+    <Glyph>~</Glyph>
+  );
 }
 export const metrics = [
   "Total tokens",
