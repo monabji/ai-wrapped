@@ -1,0 +1,506 @@
+:root {
+  --border: #3a3938;
+  --panel: #121213;
+  --muted: #aaa7a0;
+}
+body {
+  background: #0f0f10 !important;
+}
+.glyph {
+  font:
+    600 1em "IBM Plex Mono",
+    monospace;
+  line-height: 1;
+  color: var(--accent);
+  display: inline-block;
+  white-space: pre;
+}
+.brand .glyph {
+  letter-spacing: -1px;
+  margin-right: 11px;
+}
+.brand {
+  letter-spacing: -0.9px;
+}
+.status .glyph {
+  font-size: 10px;
+}
+header {
+  border-bottom: 1px dashed var(--border);
+}
+.yearLabel {
+  font-size: 12px;
+  letter-spacing: 1.7px;
+  color: var(--muted);
+  margin-bottom: 13px;
+}
+.yearLabel span {
+  color: var(--accent);
+}
+.hero p {
+  font-size: 14px;
+}
+.hero p span {
+  font-size: 13px;
+  animation: blink 1.3s step-end infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero p span {
+    animation: none;
+  }
+}
+.hero {
+  margin: 8px auto 18px;
+}
+.gallery {
+  position: absolute;
+  right: 0;
+  top: 6%;
+  width: 47%;
+  height: 88%;
+}
+.gallery .panorama {
+  height: 100%;
+  width: 100%;
+  position: relative;
+}
+.panorama:before {
+  display: none;
+}
+.panorama:after {
+  display: none;
+}
+.gallery .panorama {
+  border: 1px dashed #413c37;
+}
+.sceneNav {
+  position: absolute;
+  bottom: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  color: #ccc5bc;
+  background: #101011;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.sceneNav button {
+  padding: 0;
+  height: 25px;
+  width: 24px;
+  font-size: 16px;
+  color: var(--accent);
+  background: #101011;
+  border: 0;
+}
+.sceneNav button:hover {
+  color: white;
+}
+.sceneNav button:nth-of-type(3) {
+  font-size: 10px;
+  color: var(--muted);
+}
+main h1 {
+  width: 49%;
+}
+.title {
+  height: auto;
+}
+.panel,
+article .panel,
+.panorama,
+.panorama img,
+.panorama canvas,
+.leaders > div > div,
+button,
+input,
+dialog,
+.toolbar label,
+.range label,
+.chartControls button,
+.chartControls button + button,
+.swatches button,
+.colors button {
+  border-radius: 0;
+}
+.panel,
+article .panel,
+dialog {
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+.panel,
+.inner {
+  position: relative;
+}
+.panel:before,
+.panel:after,
+.inner:before,
+.inner:after {
+  content: "+";
+  color: #858178;
+  position: absolute;
+  left: -6px;
+  top: -10px;
+  font: 18px/18px monospace;
+  pointer-events: none;
+}
+.panel:after,
+.inner:after {
+  left: auto;
+  top: auto;
+  bottom: -9px;
+  right: -6px;
+}
+.panel h2 {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+h2 > .glyph,
+.metrics .glyph {
+  font-size: 14px;
+}
+.metrics > div + div {
+  border-color: var(--border);
+  border-left-style: dashed;
+}
+.metrics label {
+  color: #c0bab5;
+}
+.metrics strong {
+  font-weight: 500;
+}
+.toolbar label,
+.toolbar button,
+header button,
+.connect button,
+.options > button {
+  background: transparent;
+  border-color: transparent;
+  padding-inline: 7px;
+  gap: 8px;
+}
+:is(
+  .toolbar label,
+  .toolbar button,
+  header button,
+  .connect button,
+  .options > button
+):before {
+  content: "[";
+  color: #888582;
+}
+:is(
+  .toolbar label,
+  .toolbar button,
+  header button,
+  .connect button,
+  .options > button
+):after {
+  content: "]";
+  color: #888582;
+}
+:is(
+  .toolbar label,
+  .toolbar button,
+  header button,
+  .connect button,
+  .options > button
+):hover {
+  background: #262524;
+}
+:is(.toolbar button, .connect button, .options > button).primary {
+  background: var(--accent);
+  color: #161210;
+  font-weight: 600;
+  padding-inline: 14px;
+}
+.primary .glyph,
+.primary.primary:before,
+.primary.primary:after {
+  color: inherit;
+}
+.toolbar label .glyph:last-of-type,
+.range .glyph {
+  color: var(--muted);
+  font-size: 11px;
+}
+.toolbar label:first-child {
+  margin-left: -7px;
+}
+.range label {
+  background: #1c1b1a;
+}
+.range label:hover {
+  background: #2a2927;
+}
+.chartControls .glyph {
+  color: inherit;
+  font-size: 11px;
+  min-width: 19px;
+}
+.source button:first-child {
+  border-bottom: 1px dashed #393838;
+}
+.source button:first-child:hover {
+  border-color: var(--accent);
+}
+.swatches .glyph {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  background: #0e0e0e;
+  padding: 3px;
+}
+.colors .glyph {
+  color: black;
+}
+input[type="checkbox"] {
+  appearance: none;
+  background: none;
+  border: none;
+  display: grid;
+  place-content: center;
+  width: 23px;
+}
+input[type="checkbox"]:before {
+  content: "[ ]";
+  white-space: pre;
+  color: #aaa;
+}
+input[type="checkbox"]:checked:before {
+  content: "[x]";
+  color: var(--accent);
+}
+h3:before {
+  content: "> ";
+  color: var(--accent);
+}
+.close {
+  padding: 7px;
+}
+.options .primary {
+  width: 100%;
+}
+.grid i,
+.legend i {
+  position: relative;
+  border-radius: 0;
+  container-type: inline-size;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+.grid i:before,
+.legend i:before {
+  font: normal 100cqw/1 monospace;
+  position: absolute;
+  transform: scaleX(1.45);
+  color: var(--accent);
+}
+i.level0:before {
+  content: "·";
+  color: #625f5c;
+}
+i.level1:before {
+  content: "░";
+  opacity: 0.74;
+}
+i.level2:before {
+  content: "▒";
+}
+i.level3:before {
+  content: "▓";
+}
+i.level4:before {
+  content: "█";
+}
+.grid i:hover {
+  outline: 1px solid #faf3e6;
+}
+.grid i:hover:after {
+  z-index: 4;
+}
+.periodStats,
+.line {
+  border-top-style: dashed;
+}
+.trace {
+  inset: 0;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  color: var(--accent);
+}
+.columns > div .point,
+.columns > div:hover .point {
+  font: 12px/1 monospace;
+  color: var(--accent);
+  width: auto;
+  height: auto;
+  border: none;
+  background: transparent;
+}
+.columns b {
+  background: none;
+  overflow: hidden;
+  word-break: break-all;
+  font: 12px/10px monospace;
+  color: var(--accent);
+  text-align: center;
+}
+.columns b:before {
+  content: "██████████████████████████████████████████████████████████████████████████████████████████████";
+}
+:is(.provider b, .rank > div > div, .weekday b, .timing b) {
+  background: none;
+  overflow: hidden;
+  position: relative;
+}
+:is(.provider b, .rank > div > div, .weekday b, .timing b):before {
+  content: "▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮";
+  font: 14px/1 monospace;
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  color: var(--accent);
+  white-space: nowrap;
+}
+.provider div,
+.rank > div,
+.weekday > div div,
+.timing > div div {
+  border-radius: 0;
+  background: #282728;
+}
+.leaders > div > div {
+  background: transparent;
+  border-left: 1px dashed #4e4d4a;
+}
+.ornament {
+  color: var(--accent);
+  font-size: 14px;
+  white-space: pre;
+  margin: 0 auto 16px;
+  overflow: hidden;
+}
+footer a {
+  display: inline-block;
+  color: var(--muted);
+  margin: 10px;
+  text-decoration: none;
+}
+footer a:hover {
+  color: var(--accent);
+}
+article .metrics label .glyph {
+  font-size: 10px;
+}
+article .panel h2 {
+  font-size: 14px;
+}
+article .panel:before,
+article .panel:after {
+  font-size: 15px;
+}
+article .mini .glyph {
+  font-size: 12px;
+}
+@media (max-width: 720px) {
+  .gallery {
+    position: relative;
+    width: 100%;
+    height: auto;
+    margin-bottom: 25px;
+  }
+  .gallery .panorama {
+    width: 100%;
+    height: auto;
+    margin: 0;
+    aspect-ratio: 2.28;
+  }
+  .hero {
+    margin: 42px auto 18px;
+  }
+  main h1 {
+    width: min(100%, 450px);
+  }
+  .yearLabel {
+    font-size: 10px;
+    margin: 4px 0 2px;
+  }
+  .hero p {
+    font-size: 12px;
+  }
+  .brand {
+    font-size: 15px;
+  }
+  .brand .glyph {
+    margin-right: 6px;
+  }
+  .toolbar button,
+  .toolbar label,
+  header button,
+  .connect button {
+    font-size: 11px;
+    gap: 4px;
+    padding-inline: 2px;
+  }
+  .toolbar label:first-child {
+    margin: 0;
+  }
+  .toolbar label,
+  .toolbar button {
+    background: #181818;
+  }
+  .toolbar button.primary {
+    padding-inline: 4px;
+  }
+  .metrics label .glyph {
+    font-size: 11px;
+  }
+  .panel h2 {
+    font-size: 13px;
+  }
+  .legend i {
+    width: 8px;
+    height: 8px;
+  }
+  .grid i:before {
+    transform: scaleX(1.35);
+  }
+}
+.glyph:before {
+  content: attr(data-symbol);
+}
+.grid i:before,
+.legend i:before {
+  transform: scale(1.45, 0.76);
+}
+.grid i.level0:before,
+.legend i.level0:before {
+  transform: scale(1.4);
+}
+.grid i:hover {
+  z-index: 8;
+}
+article .grid i:before {
+  transform: scale(1.38, 0.72);
+}
+input[type="checkbox"]:focus-visible,
+.ideas:focus-within {
+  outline: 1px dashed var(--accent);
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

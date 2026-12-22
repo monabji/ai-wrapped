@@ -17,6 +17,39 @@ try {
   p.on("console", (m) => m.type() === "error" && console.log(m.text()));
   await p.goto(server.resolvedUrls.local[0], { waitUntil: "networkidle" });
 
+  const art = p.locator(".gallery canvas");
+  const frame = () => art.evaluate((canvas) => canvas.toDataURL());
+  await p.getByRole("button", { name: "Pause animation" }).click();
+  const still = await frame();
+  await p.waitForTimeout(300);
+  assert.equal(still === (await frame()), true);
+  await p.getByRole("button", { name: "Play animation" }).click();
+  await p.waitForTimeout(400);
+  assert.equal(still !== (await frame()), true);
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  const reduced = await frame();
+  await p.waitForTimeout(300);
+  assert.equal(reduced === (await frame()), true);
+  for (const scene of [
+    "Black hole",
+    "Bonsai",
+    "Sleeping cat",
+    "Landscape",
+    "Synthwave",
+    "Sunset",
+  ]) {
+    await p.getByRole("button", { name: "Next scene" }).click();
+    assert.equal(await p.locator(".sceneNav span").innerText(), scene);
+    assert.ok(
+      await art.evaluate((c) =>
+        c
+          .getContext("2d")
+          .getImageData(0, 0, c.width, c.height)
+          .data.some((x) => x > 0),
+      ),
+    );
+  }
+  await p.getByRole("button", { name: "Previous scene" }).click();
   await p.getByLabel("Monthly metric").selectOption("Active days");
   await p.getByLabel("Provider", { exact: true }).selectOption("cursor");
   await p.getByLabel("Provider", { exact: true }).selectOption("");

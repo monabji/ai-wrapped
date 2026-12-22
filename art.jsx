@@ -1,51 +1,5 @@
 import React, { useLayoutEffect, useRef } from "react";
 
-const glyphs = {
-  A: [14, 27, 27, 31, 27, 27, 27],
-  I: [7, 2, 2, 2, 2, 2, 7],
-  W: [99, 99, 99, 107, 127, 119, 99],
-  R: [30, 27, 27, 30, 28, 30, 27],
-  P: [30, 27, 27, 30, 24, 24, 24],
-  E: [31, 24, 24, 30, 24, 24, 31],
-  D: [30, 27, 27, 27, 27, 27, 30],
-};
-export function Title() {
-  let x = 0,
-    path = "";
-  for (const c of "AI WRAPPED") {
-    if (c === " ") {
-      x += 2;
-      continue;
-    }
-    const w = c === "I" ? 3 : c === "W" ? 7 : 5;
-    glyphs[c].forEach((v, y) => {
-      for (let i = 0; i < w; i++)
-        if (v & (1 << (w - 1 - i)))
-          path += "M" + (x + i) + " " + y + "h1v1h-1Z";
-    });
-    x += w + 1;
-  }
-  return (
-    <svg
-      role="img"
-      aria-label="AI Wrapped"
-      className="title"
-      viewBox={"0 0 " + x + " 8"}
-    >
-      <path d={path} transform="translate(.28 .45)" fill="#68625d" />
-      <path d={path} fill="currentColor" />
-      {Array.from({ length: 24 }, (_, i) => (
-        <path
-          key={i}
-          d={"M0 " + i * 0.32 + "h" + x}
-          stroke="#101011"
-          strokeWidth=".07"
-          opacity=".36"
-        />
-      ))}
-    </svg>
-  );
-}
 export function Scene({ color = "#ff783e" }) {
   const ref = useRef();
   useLayoutEffect(() => {

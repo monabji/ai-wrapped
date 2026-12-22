@@ -43,11 +43,6 @@ button:disabled {
   cursor: wait;
   opacity: 0.6;
 }
-svg:not(.title) {
-  width: 17px;
-  height: 17px;
-  stroke-width: 1.8;
-}
 .primary,
 .primary:hover {
   background: var(--accent);
@@ -90,13 +85,8 @@ header .row {
   letter-spacing: -1.2px;
   margin-right: auto;
 }
-.brand img {
-  margin-right: 11px;
-}
 .brand span,
-.hero p span,
-h2 svg,
-.metrics svg {
+.hero p span {
   color: var(--accent);
 }
 .status {
@@ -104,13 +94,6 @@ h2 svg,
   margin-right: 10px;
   color: #bbb9b6;
   font-size: 12px;
-}
-.status i {
-  border-radius: 50%;
-  width: 7px;
-  height: 7px;
-  background: var(--accent);
-  box-shadow: 0 0 9px #ff763e55;
 }
 .hero {
   position: relative;
@@ -142,11 +125,6 @@ h1 {
 }
 .toolbar label {
   position: relative;
-}
-.toolbar label svg:last-of-type {
-  width: 14px;
-  color: #bbb;
-  margin-left: 5px;
 }
 select {
   position: absolute;
@@ -212,10 +190,6 @@ h2 {
   gap: 10px;
   margin: 0 0 22px;
   letter-spacing: -0.4px;
-}
-h2 svg:not(.title) {
-  width: 18px;
-  height: 18px;
 }
 .legend,
 h2 small {
@@ -389,10 +363,6 @@ i {
 .provider span,
 .provider small {
   text-align: right;
-}
-.provider:first-of-type img {
-  filter: brightness(0) saturate(100%) invert(61%) sepia(44%) saturate(2841%)
-    hue-rotate(326deg);
 }
 footer {
   text-align: center;
@@ -588,10 +558,6 @@ article .plot {
   .brand {
     font-size: 16px;
   }
-  .brand img {
-    width: 22px;
-    margin-right: 6px;
-  }
   button,
   .toolbar label {
     font-size: 12px;
@@ -724,10 +690,6 @@ article .plot {
 .bars label:hover {
   color: white;
 }
-.bars label svg:not(.title) {
-  color: inherit;
-  width: 14px;
-}
 .caption {
   overflow-wrap: anywhere;
 }
@@ -736,9 +698,6 @@ article strong {
 }
 article .metrics label {
   font-size: 10px;
-}
-article .metrics svg:not(.title) {
-  width: 13px;
 }
 article .metrics > div {
   padding: 0 4px;
@@ -785,12 +744,6 @@ article .metrics > div {
 }
 .range label:hover {
   background: #29292a;
-}
-.range svg:not(.title),
-.ideas svg:not(.title) {
-  width: 13px;
-  height: 13px;
-  color: inherit;
 }
 .activity h2 small {
   margin: 0;
@@ -858,14 +811,6 @@ article .caption {
   outline: 2px solid var(--accent);
   outline-offset: 0;
 }
-.swatches svg {
-  position: absolute;
-  bottom: 3px;
-  right: 4px;
-  background: #101011;
-  border-radius: 50%;
-  padding: 2px;
-}
 .checks {
   grid-template-columns: 1fr 1fr;
   gap: 0;
@@ -926,9 +871,6 @@ article .mini {
   font-size: 11px;
   gap: 8px 12px;
 }
-article .mini img {
-  width: 16px;
-}
 article .months {
   height: 19px;
 }
@@ -958,9 +900,6 @@ article .grid {
   background: #39302b;
   color: var(--accent);
 }
-.chartControls button svg:not(.title) {
-  width: 14px;
-}
 .bars h2 {
   margin-bottom: 15px;
 }
@@ -969,14 +908,6 @@ article .grid {
 }
 .bars .plot {
   height: 142px;
-}
-.plot svg.trend {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  color: var(--accent);
 }
 .columns > div {
   position: relative;
@@ -1078,9 +1009,6 @@ article .panel {
   grid-template-columns: 18px 83px 1fr 47px 30px;
   gap: 6px;
   font-size: 12px;
-}
-.bottom .provider img {
-  width: 18px;
 }
 @media (max-width: 1110px) {
   .bottom {

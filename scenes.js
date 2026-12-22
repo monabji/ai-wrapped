@@ -1,4 +1,10 @@
 export const scenes = {
+  planet: "Planet",
+  "black-hole": "Black hole",
+  bonsai: "Bonsai",
+  cat: "Sleeping cat",
+  landscape: "Landscape",
+  synthwave: "Synthwave",
   original: "Sunset",
   "kyoto-dusk": "Kyoto dusk",
   "tokyo-rain": "Tokyo rain",

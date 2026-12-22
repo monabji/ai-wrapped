@@ -2,7 +2,7 @@
 import { chromium } from "playwright";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { scenes } from "./scenes.js";
+import { tints } from "./scenes.js";
 const browser = await chromium.launch({
   executablePath:
     process.env.CHROMIUM ||
@@ -11,7 +11,7 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage();
   await mkdir("public/scenes", { recursive: true });
-  for (const id of Object.keys(scenes).slice(1)) {
+  for (const id of Object.keys(tints)) {
     const { meta, default: create } = await import("ascii.rest/pieces/" + id);
     const color = new Uint8Array(meta.cols * meta.rows);
     const lines = create()(meta.still ?? 3, { color }).split("\n");

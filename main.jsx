@@ -1,21 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  Plus,
-  Download,
-  SlidersHorizontal,
-  ChevronDown,
-  CalendarDays,
-  Layers,
-  Check,
-  X,
-  Upload,
-  ArrowLeft,
-  Trash2,
-  Share2,
-} from "lucide-react";
+import { Glyph, Rule, Artifact, artworks, Title } from "./terminal";
 
-import { Title, Scene } from "./art";
+import { Scene } from "./art";
 import { scenes, tints } from "./scenes";
 import {
   Range,
@@ -36,6 +23,7 @@ import "@fontsource/ibm-plex-mono/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-600.css";
 import "./style.css";
+import "./terminal.css";
 
 const now = new Date().getUTCFullYear();
 const colors = ["#ff783e", "#a796ff", "#71e3af", "#70c5ff", "#ff83af"];
@@ -49,7 +37,7 @@ const fields = [
 function Brand() {
   return (
     <b className="brand">
-      <img src="/icon.svg" width="29" />
+      <Glyph>{">_"}</Glyph>
       ai<span>.</span>wrapped
     </b>
   );
@@ -69,7 +57,7 @@ function Modal({ children, close }) {
     >
       <div className="inner">
         <button className="close" aria-label="Close" onClick={close}>
-          <X />
+          <Glyph>{"×"}</Glyph>
         </button>
         {children}
       </div>
@@ -140,14 +128,14 @@ function Connect({ year, data, save, close }) {
                           ? "File"
                           : "API or file"}
                   </small>
-                  <Plus />
+                  <Glyph>{"+"}</Glyph>
                 </button>
                 {data[k] && (
                   <button
                     aria-label={"Remove " + sources[k][0]}
                     onClick={() => save(k, null)}
                   >
-                    <Trash2 />
+                    <Glyph>{"−"}</Glyph>
                   </button>
                 )}
               </div>
@@ -162,7 +150,7 @@ function Connect({ year, data, save, close }) {
                 fail("");
               }}
             >
-              <ArrowLeft />
+              <Glyph>{"←"}</Glyph>
               All providers
             </button>
             {id !== "other" && (
@@ -224,7 +212,7 @@ function Connect({ year, data, save, close }) {
               }}
             />
             <button disabled={busy} onClick={() => file.current.click()}>
-              <Upload />
+              <Glyph>{"↑"}</Glyph>
               Import files
             </button>
             {data[id] && (
@@ -239,21 +227,23 @@ function Connect({ year, data, save, close }) {
     </Modal>
   );
 }
-function Background({ scene, color }) {
+function Background({ scene, color, live = false }) {
+  if (artworks[scene])
+    return <Artifact scene={scene} color={color} live={live} />;
   return scene === "original" ? (
     <Scene color={color} />
   ) : (
     <img className="landscape" src={"/scenes/" + scene + ".webp"} alt="" />
   );
 }
-function Panorama({ scene, color }) {
+function Panorama({ scene, color, live = false }) {
   return (
     <div
       className="panorama"
       aria-hidden="true"
       style={{ "--tint": tints[scene] || color }}
     >
-      <Background scene={scene} color={color} />
+      <Background scene={scene} color={color} live={live} />
     </div>
   );
 }
@@ -391,14 +381,14 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
                 onClick={() => update({ ...config, scene: id })}
               >
                 <Background scene={id} color={color} />
-                {scene === id && <Check />}
+                {scene === id && <Glyph>{"✓"}</Glyph>}
               </button>
             ))}
           </div>
           <div className="subhead">
             Tagline{" "}
             <label className="ideas">
-              Ideas <ChevronDown />
+              Ideas <Glyph>{"▾"}</Glyph>
               <select
                 aria-label="Tagline ideas"
                 value=""
@@ -428,7 +418,7 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
                 onClick={() => update({ ...config, color: c })}
                 style={{ background: c }}
               >
-                {color === c && <Check />}
+                {color === c && <Glyph>{"✓"}</Glyph>}
               </button>
             ))}
           </div>
@@ -443,7 +433,7 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
             {timed ? (
               <label className="ideas">
                 {showTiming ? "Time of day" : "Monthly"}
-                <ChevronDown />
+                <Glyph>{"▾"}</Glyph>
                 <select
                   aria-label="Card chart"
                   value={showTiming ? "time" : "month"}
@@ -489,12 +479,12 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
             disabled={busy}
             onClick={() => download(false)}
           >
-            <Download />
+            <Glyph>{"↓"}</Glyph>
             {busy ? "Preparing…" : "Download PNG"}
           </button>
           {navigator.share && (
             <button disabled={busy} onClick={() => download(true)}>
-              <Share2 />
+              <Glyph>{"↗"}</Glyph>
               Share
             </button>
           )}
@@ -506,6 +496,14 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
 }
 function App() {
   const [mode, setMode] = useState("Tokens");
+  const [paused, setPaused] = useState(false);
+  function cycleScene(step) {
+    const ids = Object.keys(scenes);
+    update({
+      ...config,
+      scene: ids[(ids.indexOf(config.scene) + step + ids.length) % ids.length],
+    });
+  }
   const [year, setYear] = useState(now),
     [filter, setFilter] = useState(""),
     [modal, open] = useState("");
@@ -514,7 +512,7 @@ function App() {
   );
   const [config, update] = useState({
     name: "",
-    scene: "original",
+    scene: "planet",
     range: [0, 11],
     chartRange: [0, 11],
     chartType: "Line",
@@ -540,34 +538,63 @@ function App() {
   const edit = () => open("edit");
   return (
     <>
-      <header>
+      <header style={{ "--accent": config.color }}>
         <div className="wrap row">
           <Brand />
           <span className="status">
-            <i />
+            <Glyph>{"●"}</Glyph>
             {sample ? "Demo data" : "Your data"}
           </span>
           <button onClick={() => open("connect")}>
-            <Plus />
+            <Glyph>{"+"}</Glyph>
             {sample ? "Connect providers" : "Manage providers"}
           </button>
         </div>
       </header>
-      <main className="wrap">
+      <main className="wrap" style={{ "--accent": config.color }}>
         <div className="hero">
-          <Panorama scene={config.scene} color={config.color} />
+          <div className="gallery">
+            <Panorama
+              live={!modal && !paused}
+              scene={config.scene}
+              color={config.color}
+            />
+            <div className="sceneNav">
+              <button
+                aria-label="Previous scene"
+                onClick={() => cycleScene(-1)}
+              >
+                ‹
+              </button>
+              <span>{scenes[config.scene]}</span>
+              <button aria-label="Next scene" onClick={() => cycleScene(1)}>
+                ›
+              </button>
+              {artworks[config.scene] && (
+                <button
+                  aria-label={paused ? "Play animation" : "Pause animation"}
+                  onClick={() => setPaused(!paused)}
+                >
+                  {paused ? "▶" : "Ⅱ"}
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="yearLabel">
+            <span>YEAR IN REVIEW</span> / {year}
+          </div>
           <h1>
             <Title />
           </h1>
           <p>
-            Your year in AI, visualized.<span>_</span>
+            Your year in AI, visualized.<span>█</span>
           </p>
         </div>
         <div className="toolbar row">
           <label>
-            <CalendarDays />
+            <Glyph>{"#"}</Glyph>
             {year}
-            <ChevronDown />
+            <Glyph>{"▾"}</Glyph>
             <select
               aria-label="Year"
               value={year}
@@ -582,9 +609,9 @@ function App() {
             </select>
           </label>
           <label>
-            <Layers />
+            <Glyph>{"::"}</Glyph>
             {filter ? sources[filter][0] : "All providers"}
-            <ChevronDown />
+            <Glyph>{"▾"}</Glyph>
             <select
               aria-label="Provider"
               value={filter}
@@ -599,11 +626,11 @@ function App() {
             </select>
           </label>
           <button onClick={edit}>
-            <SlidersHorizontal />
+            <Glyph>{"≡"}</Glyph>
             Customize
           </button>
           <button className="primary" onClick={() => open("export")}>
-            <Download />
+            <Glyph>{"↓"}</Glyph>
             Export card
           </button>
         </div>
@@ -626,10 +653,15 @@ function App() {
         </div>
         <Highlights s={s} sample={sample} />{" "}
         <footer>
+          <Rule index={17} />
           Local scans use device time · APIs use UTC ·{" "}
           {sample
             ? "Showing sample usage for " + year
             : "Stored on this device"}
+          <br />
+          <a href="https://ascii.rest/" target="_blank" rel="noreferrer">
+            [ art by ascii.rest ]
+          </a>
         </footer>
       </main>
       {modal === "connect" && (

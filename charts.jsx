@@ -1,19 +1,5 @@
 import React from "react";
-import {
-  ChevronDown,
-  Layers,
-  CalendarDays,
-  Flame,
-  MessageSquare,
-  ChartColumn,
-  ChartLine,
-  Cpu,
-  Sparkles,
-  Clock3,
-  Trophy,
-  Grid2X2,
-  Boxes,
-} from "lucide-react";
+import { Glyph, Trace } from "./terminal";
 import {
   sources,
   months,
@@ -23,8 +9,17 @@ import {
   weekdays,
 } from "./stats";
 export function Logo({ id }) {
-  const icon = sources[id][1];
-  return icon ? <img width="20" alt="" src={"/" + icon + ".svg"} /> : <Boxes />;
+  const marks = {
+    "claude-local": "*",
+    "codex-local": ">_",
+    cursor: "◩",
+    "opencode-local": "▢",
+    xai: "╱",
+    openai: "◎",
+    anthropic: "A",
+    other: "~",
+  };
+  return <Glyph>{marks[id]}</Glyph>;
 }
 export const metrics = [
   "Total tokens",
@@ -35,12 +30,12 @@ export const metrics = [
 export function Metrics({ s, show = () => true }) {
   return (
     <div className="metrics panel">
-      {[Layers, MessageSquare, CalendarDays, Flame].map(
-        (Icon, i) =>
+      {["#", "›_", "::", "↯"].map(
+        (icon, i) =>
           show(metrics[i]) && (
             <div key={i}>
               <label>
-                <Icon />
+                <Glyph>{icon}</Glyph>
                 {metrics[i]}
               </label>
               <strong>
@@ -68,7 +63,7 @@ export function Range({ range: [start, end], onChange, prefix = "" }) {
           {i === 1 && "–"}
           <label>
             {months[i ? end : start]}
-            <ChevronDown />
+            <Glyph>{"▾"}</Glyph>
             <select
               aria-label={prefix + title}
               value={i ? end : start}
@@ -134,7 +129,7 @@ export function Activity({ s, range, onChange }) {
   return (
     <section className="panel activity">
       <h2>
-        <Grid2X2 />
+        <Glyph>{"▦"}</Glyph>
         Activity
         {onChange ? (
           <Range range={range} onChange={onChange} />
@@ -262,7 +257,7 @@ export function ChartControls({ config, update }) {
             aria-pressed={config.chartType === type}
             onClick={() => update({ ...config, chartType: type })}
           >
-            {type === "Line" ? <ChartLine /> : <ChartColumn />}
+            {type === "Line" ? <Glyph>{"╱╲"}</Glyph> : <Glyph>{"▂▅▇"}</Glyph>}
           </button>
         ))}
       </div>
@@ -291,12 +286,10 @@ export function Monthly({ s, mode, setMode, config, update }) {
     ((i + 0.5) * 100) / values.length,
     100 - (v * 25) / step,
   ]);
-  const path = points.map((p) => p.join(",")).join(" ");
-  const gradient = React.useId().replaceAll(":", "");
   return (
     <section className="panel bars">
       <h2>
-        {line ? <ChartLine /> : <ChartColumn />}
+        {line ? <Glyph>{"╱╲"}</Glyph> : <Glyph>{"▂▅▇"}</Glyph>}
         Monthly usage{" "}
         {!setMode && (
           <small className="chartDates">
@@ -308,7 +301,7 @@ export function Monthly({ s, mode, setMode, config, update }) {
           {setMode ? (
             <label>
               {mode}
-              <ChevronDown />
+              <Glyph>{"▾"}</Glyph>
               <select
                 aria-label="Monthly metric"
                 value={mode}
@@ -330,38 +323,7 @@ export function Monthly({ s, mode, setMode, config, update }) {
             <span>{compact(step * i)}</span>
           </div>
         ))}
-        {line && values.length > 1 && (
-          <svg
-            className="trend"
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-                <stop stopColor="currentColor" stopOpacity=".32" />
-                <stop
-                  offset="100%"
-                  stopColor="currentColor"
-                  stopOpacity=".02"
-                />
-              </linearGradient>
-            </defs>
-            <polygon
-              fill={"url(#" + gradient + ")"}
-              points={
-                points[0][0] + ",100 " + path + " " + points.at(-1)[0] + ",100"
-              }
-            />
-            <polyline
-              points={path}
-              stroke="currentColor"
-              vectorEffect="non-scaling-stroke"
-              fill="none"
-              strokeWidth="2"
-            />
-          </svg>
-        )}
+        {line && values.length > 1 && <Trace points={points} />}
         <div className="columns">
           {values.map((n, i) => (
             <div
@@ -375,7 +337,9 @@ export function Monthly({ s, mode, setMode, config, update }) {
               }
             >
               {line ? (
-                <i className="point" style={{ top: points[i][1] + "%" }} />
+                <i className="point" style={{ top: points[i][1] + "%" }}>
+                  ◆
+                </i>
               ) : (
                 <b style={{ height: (n * 25) / step + "%" }} />
               )}
@@ -392,7 +356,7 @@ export function Providers({ s }) {
   return (
     <section className="panel providers">
       <h2>
-        <Boxes />
+        <Glyph>{"{ }"}</Glyph>
         Providers
       </h2>
       {s.breakdown.map(({ id, total }) => (
@@ -414,7 +378,7 @@ export function Models({ s }) {
   return (
     <section className="panel models">
       <h2>
-        <Cpu />
+        <Glyph>{"#"}</Glyph>
         Top 3 models<small>Tokens</small>
       </h2>
       {s.topModels.map(([name, count], i) => {
@@ -474,7 +438,7 @@ export function Highlights({ s, sample }) {
       <div className={"insights" + (covered ? " timed" : "")}>
         <section className="panel">
           <h2>
-            <Sparkles />
+            <Glyph>{"✦"}</Glyph>
             Year highlights <small>{s.year}</small>
           </h2>
           <dl>
@@ -490,7 +454,7 @@ export function Highlights({ s, sample }) {
       </div>
       <section className="panel leaders">
         <h2>
-          <Trophy />
+          <Glyph>{"^"}</Glyph>
           Top model by month<small>Token share</small>
         </h2>
         <div>
@@ -513,7 +477,7 @@ export function TimeOfDay({ s, sample }) {
   return (
     <section className="panel timing">
       <h2>
-        <Clock3 />
+        <Glyph>{"◷"}</Glyph>
         When tokens were used
       </h2>
       {["00–06", "06–12", "12–18", "18–24"].map((label, i) => (

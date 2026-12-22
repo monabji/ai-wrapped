@@ -1,6 +1,6 @@
 # AI Wrapped
 
-A local dashboard with a daily activity calendar, monthly line and bar charts, provider and model shares, streaks and an editable 1080 × 1920 PNG. The pixel lettering and ASCII sunset are drawn in code, inspired by [ascii.rest](https://ascii.rest).
+A local dashboard with a daily activity calendar, monthly line and bar charts, provider and model shares, streaks and an editable 1080 × 1920 PNG. The terminal interface uses [ascii.rest](https://ascii.rest) banners, dividers and animated pieces. Usage charts render character traces and shaded block glyphs from the selected data.
 
 ## Run locally
 
@@ -38,7 +38,7 @@ File imports run in the browser. Local scans run on the local Node server after 
 
 Run `npm test` for fixture tests. Run `npm run smoke` for a Chromium check of filters, customization, downloads, mobile layout, CSV import and persistence. Set CHROMIUM to a browser executable or install Playwright Chromium with `npx playwright install chromium`.
 
-Provider icons come from LobeHub Icons under the [MIT license](public/icons-license.txt).
+The original provider icons in public are from LobeHub Icons under the [MIT license](public/icons-license.txt). The interface uses text symbols instead.
 
 ## Personalizing a card
 
@@ -46,7 +46,7 @@ Choose the first and last month separately for Activity and Monthly usage, eithe
 
 The summary, provider shares and top three models cover the selected year and provider filter. Model rankings combine matching model names across providers. Each percentage uses all tokens in the selection, including those outside the top three.
 
-Customize offers nine framed scenes for the dashboard and vertical export. The original sunset uses the accent color. The eight additional scenes are stills from [ascii.rest](https://ascii.rest/) by bas3line under the [MIT license](public/ascii-rest-license.txt). Run `npm run scenes` with Chromium to regenerate them locally. The Tagline ideas menu includes usage-based suggestions and editable captions.
+Customize offers 15 framed scenes for the dashboard and vertical export. Choose Planet, Black Hole, Bonsai, Sleeping Cat, Landscape or Synthwave for live ASCII art. Use the arrows under the scene to switch, or pause the animation. The dashboard respects reduced motion. The card uses a fixed frame. The original sunset and live scenes use the accent color. The eight multicolor scenes are stills from [ascii.rest](https://ascii.rest/) by bas3line under the [MIT license](public/ascii-rest-license.txt). Run `npm run scenes` with Chromium to regenerate them locally. The Tagline ideas menu includes usage-based suggestions and editable captions.
 
 ## Reading the highlights
 
