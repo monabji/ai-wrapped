@@ -1,0 +1,522 @@
+import React, { useState, useEffect, useRef, useMemo } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Plus,
+  Download,
+  SlidersHorizontal,
+  ChevronDown,
+  CalendarDays,
+  Layers,
+  Check,
+  X,
+  Upload,
+  ArrowLeft,
+  Trash2,
+  Share2,
+} from "lucide-react";
+
+import { Title, Scene } from "./art";
+import { Activity, Bars, Providers, Metrics, Logo, metrics } from "./charts";
+import { demo, sources, analyze } from "./stats";
+import { importFiles } from "./imports";
+import "@fontsource/ibm-plex-mono/latin-400.css";
+import "@fontsource/ibm-plex-mono/latin-500.css";
+import "@fontsource/ibm-plex-mono/latin-600.css";
+import "./style.css";
+
+const now = new Date().getUTCFullYear();
+const colors = ["#ff783e", "#a796ff", "#71e3af", "#70c5ff", "#ff83af"];
+const fields = [
+  ...metrics,
+  "Activity",
+  "Monthly usage",
+  "Providers",
+  "Top model",
+];
+function Brand() {
+  return (
+    <b className="brand">
+      <img src="/icon.svg" width="29" />
+      ai<span>.</span>wrapped
+    </b>
+  );
+}
+function Modal({ children, close }) {
+  const ref = useRef();
+  useEffect(() => {
+    ref.current.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <div className="inner">
+        <button className="close" aria-label="Close" onClick={close}>
+          <X />
+        </button>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+function Connect({ year, data, save, close }) {
+  const [id, select] = useState(""),
+    [error, fail] = useState(""),
+    [busy, setBusy] = useState(false);
+  const file = useRef(),
+    key = useRef(),
+    controller = useRef();
+  useEffect(() => () => controller.current?.abort(), []);
+  async function sync(files) {
+    setBusy(true);
+    fail("");
+    try {
+      let rows;
+      if (files) rows = await importFiles(files, id, year);
+      else {
+        controller.current = new AbortController();
+        const res = await fetch("/api/usage", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ year, provider: id, key: key.current?.value }),
+          signal: controller.current.signal,
+        });
+        const result = await res.json();
+        if (!res.ok) throw Error(result.error);
+        rows = result.rows;
+      }
+      if (!rows?.length)
+        throw Error(
+          "No usage found for " + year + ". Try another year or import a file.",
+        );
+      if (!controller.current?.signal.aborted) save(id, rows);
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const local = id.endsWith("-local");
+  return (
+    <Modal close={close}>
+      <div className="connect">
+        <h3>
+          {id ? sources[id][0] : "Connect providers"} · {year}
+        </h3>
+        {!id ? (
+          <>
+            <p>
+              Choose a provider to replace the demo with your usage. Add more to
+              combine totals.
+            </p>
+            {Object.keys(sources).map((k) => (
+              <div className="source" key={k}>
+                <button onClick={() => select(k)}>
+                  <Logo id={k} />
+                  {sources[k][0]}
+                  <small>
+                    {data[k]
+                      ? "Connected"
+                      : k.endsWith("-local")
+                        ? "Local or file"
+                        : k === "other"
+                          ? "File"
+                          : "API or file"}
+                  </small>
+                  <Plus />
+                </button>
+                {data[k] && (
+                  <button
+                    aria-label={"Remove " + sources[k][0]}
+                    onClick={() => save(k, null)}
+                  >
+                    <Trash2 />
+                  </button>
+                )}
+              </div>
+            ))}
+          </>
+        ) : (
+          <>
+            <button
+              disabled={busy}
+              onClick={() => {
+                select("");
+                fail("");
+              }}
+            >
+              <ArrowLeft />
+              All providers
+            </button>
+            {id !== "other" && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  sync();
+                }}
+              >
+                <p>
+                  {local
+                    ? "Read usage from " +
+                      {
+                        "claude-local": "~/.claude/projects",
+                        "codex-local": "~/.codex sessions",
+                        "opencode-local": "the local OpenCode database",
+                      }[id] +
+                      " on this computer. Only daily usage totals and model names reach the dashboard."
+                    : "Use a " +
+                      (id === "xai"
+                        ? "team management key"
+                        : "team or organization admin API key") +
+                      ". This includes organization usage and excludes personal chat subscriptions. The local server uses your key once and does not save it."}
+                </p>
+                {!local && (
+                  <input
+                    type="password"
+                    required
+                    ref={key}
+                    autoComplete="off"
+                    placeholder={
+                      id === "xai" ? "Management key" : "Admin API key"
+                    }
+                  />
+                )}
+                <button className="primary" disabled={busy}>
+                  {local ? "Read local history" : "Connect with key"}
+                </button>
+              </form>
+            )}
+            <p>
+              {id === "cursor"
+                ? "Export usage CSV from your Cursor dashboard. "
+                : local
+                  ? "Import session JSON or JSONL files. "
+                  : ""}
+              CSV or JSON with date, tokens, requests and model is also
+              supported. Files stay in this browser.
+            </p>
+            <input
+              hidden
+              type="file"
+              ref={file}
+              multiple
+              accept=".csv,.json,.jsonl"
+              onChange={(e) => {
+                if (e.target.files.length) sync([...e.target.files]);
+                e.target.value = "";
+              }}
+            />
+            <button disabled={busy} onClick={() => file.current.click()}>
+              <Upload />
+              Import files
+            </button>
+            {data[id] && (
+              <p>Syncing again replaces this provider’s saved year.</p>
+            )}
+            {busy && <p role="status">Reading usage…</p>}
+            {error && <p role="alert">{error}</p>}
+          </>
+        )}
+        <footer>Only aggregated usage is saved in this browser.</footer>
+      </div>
+    </Modal>
+  );
+}
+function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
+  const ref = useRef(),
+    box = useRef();
+  const [busy, setBusy] = useState(false),
+    [error, fail] = useState("");
+  const { name, color, visible } = config;
+  useEffect(() => {
+    if (auto) download(false);
+  }, []);
+  const show = (k) => visible.includes(k);
+  useEffect(() => {
+    const resize = () => {
+      if (box.current)
+        box.current.style.setProperty("--zoom", box.current.clientWidth / 540);
+    };
+    const obs = new ResizeObserver(resize);
+    obs.observe(box.current);
+    resize();
+    return () => obs.disconnect();
+  }, []);
+  async function download(share) {
+    setBusy(true);
+    fail("");
+    try {
+      await document.fonts.ready;
+      const { toBlob } = await import("html-to-image");
+      const blob = await toBlob(ref.current, {
+        pixelRatio: 2,
+        style: { transform: "none" },
+      });
+      if (!blob) throw Error();
+      const file = new File([blob], "ai-wrapped-" + s.year + ".png", {
+        type: "image/png",
+      });
+      if (share && navigator.canShare?.({ files: [file] }))
+        await navigator.share({ files: [file] });
+      else {
+        const a = document.createElement("a");
+        a.download = file.name;
+        a.href = URL.createObjectURL(blob);
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+        if (auto) close();
+      }
+    } catch (e) {
+      if (e.name !== "AbortError") fail("Export failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal close={close}>
+      <div className="editor">
+        <div className="preview" ref={box}>
+          <article ref={ref} style={{ "--accent": color }}>
+            <div className="row">
+              <Brand />
+              {s.year}
+              {demoMode ? " / DEMO" : ""}
+            </div>
+            <Scene color={color} />
+            <Title />
+            <div className="caption">
+              {name || "My year in AI"}
+              {filter && " · " + sources[filter][0]}
+            </div>
+            {metrics.some(show) && <Metrics s={s} show={show} />}
+            {show("Activity") && <Activity s={s} />}
+            {show("Monthly usage") && <Bars s={s} mode={mode} />}
+            {show("Providers") && (
+              <div className="mini">
+                {s.breakdown.map(({ id, total }) => (
+                  <span key={id}>
+                    <Logo id={id} />
+                    {sources[id][0]}{" "}
+                    {Math.round((100 * total) / (s.tokens || 1))}%
+                  </span>
+                ))}
+              </div>
+            )}
+            {show("Top model") && (
+              <div className="model">
+                Top model <b>{s.top}</b>
+              </div>
+            )}
+          </article>
+        </div>
+        <div className="options">
+          <h3>Customize card</h3>
+          <p>1080 × 1920 · PNG</p>
+          <input
+            placeholder="My year in AI"
+            aria-label="Card caption"
+            value={name}
+            maxLength={30}
+            onChange={(e) => update({ ...config, name: e.target.value })}
+          />
+          <div className="colors">
+            {colors.map((c) => (
+              <button
+                aria-label={"Accent " + c}
+                key={c}
+                onClick={() => update({ ...config, color: c })}
+                style={{ background: c }}
+              >
+                {color === c && <Check />}
+              </button>
+            ))}
+          </div>
+          {fields.map((k) => (
+            <label key={k}>
+              <input
+                type="checkbox"
+                checked={show(k)}
+                disabled={show(k) && visible.length === 1}
+                onChange={() =>
+                  update({
+                    ...config,
+                    visible: show(k)
+                      ? visible.filter((f) => f !== k)
+                      : [...visible, k],
+                  })
+                }
+              />
+              {k}
+            </label>
+          ))}
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => download(false)}
+          >
+            <Download />
+            {busy ? "Preparing…" : "Download PNG"}
+          </button>
+          {navigator.share && (
+            <button disabled={busy} onClick={() => download(true)}>
+              <Share2 />
+              Share
+            </button>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+function App() {
+  const [mode, setMode] = useState("Tokens");
+  const [year, setYear] = useState(now),
+    [filter, setFilter] = useState(""),
+    [modal, open] = useState("");
+  const [saved, setSaved] = useState(() =>
+    JSON.parse(localStorage.wrapped || "{}"),
+  );
+  const [config, update] = useState({
+    name: "",
+    color: colors[0],
+    visible: fields,
+  });
+  const data = saved[year],
+    sample = !data;
+  const all = useMemo(() => data || demo(year), [data, year]);
+  const s = useMemo(
+    () => analyze(filter ? { [filter]: all[filter] } : all, year),
+    [filter, all, year],
+  );
+  function save(id, rows) {
+    const next = { ...saved, [year]: { ...data, [id]: rows } };
+    if (!rows) delete next[year][id];
+    if (!Object.keys(next[year]).length) delete next[year];
+    localStorage.wrapped = JSON.stringify(next);
+    setSaved(next);
+    setFilter("");
+    open("");
+  }
+  const edit = () => open("edit");
+  return (
+    <>
+      <header>
+        <div className="wrap row">
+          <Brand />
+          <span className="status">
+            <i />
+            {sample ? "Demo data" : "Your data"}
+          </span>
+          <button onClick={() => open("connect")}>
+            <Plus />
+            {sample ? "Connect providers" : "Manage providers"}
+          </button>
+        </div>
+      </header>
+      <main className="wrap">
+        <div className="hero">
+          <Scene />
+          <h1>
+            <Title />
+          </h1>
+          <p>
+            Your year in AI, visualized.<span>_</span>
+          </p>
+        </div>
+        <div className="toolbar row">
+          <label>
+            <CalendarDays />
+            {year}
+            <ChevronDown />
+            <select
+              aria-label="Year"
+              value={year}
+              onChange={(e) => {
+                setYear(+e.target.value);
+                setFilter("");
+              }}
+            >
+              {Array.from({ length: now - 2019 }, (_, i) => (
+                <option key={i}>{now - i}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <Layers />
+            {filter ? sources[filter][0] : "All providers"}
+            <ChevronDown />
+            <select
+              aria-label="Provider"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            >
+              <option value="">All providers</option>
+              {Object.keys(all).map((k) => (
+                <option key={k} value={k}>
+                  {sources[k][0]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button onClick={edit}>
+            <SlidersHorizontal />
+            Customize
+          </button>
+          <button className="primary" onClick={() => open("export")}>
+            <Download />
+            Export card
+          </button>
+        </div>
+        <Metrics s={s} />
+        <Activity s={s} />
+        <div className="bottom">
+          <Bars s={s} mode={mode} setMode={setMode} />
+          <Providers s={s} />
+        </div>
+        <div className="facts panel">
+          <span>
+            Top model <b>{s.top}</b>
+          </span>
+          <span>
+            Peak month <b>{s.peak}</b>
+          </span>
+          <span>
+            Tokens per active day{" "}
+            <b>
+              {Math.round(s.tokens / (s.active || 1)).toLocaleString("en-US")}
+            </b>
+          </span>
+        </div>
+        <footer>
+          Local scans use device time · APIs use UTC ·{" "}
+          {sample
+            ? "Showing sample usage for " + year
+            : "Stored on this device"}
+        </footer>
+      </main>
+      {modal === "connect" && (
+        <Connect {...{ year, data: data || {}, save, close: () => open("") }} />
+      )}
+      {(modal === "edit" || modal === "export") && (
+        <Editor
+          auto={modal === "export"}
+          mode={mode}
+          {...{
+            s,
+            config,
+            update,
+            filter,
+            demoMode: sample,
+            close: () => open(""),
+          }}
+        />
+      )}
+    </>
+  );
+}
+createRoot(document.getElementById("root")).render(<App />);
