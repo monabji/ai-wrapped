@@ -17,7 +17,13 @@ import {
   Logo,
   metrics,
 } from "./charts";
-import { shortDate, compact, demo, sources, analyze } from "./stats";
+import {
+  shortDate,
+  compact,
+  wrappedYear as year,
+  sources,
+  analyze,
+} from "./stats";
 import { importFiles } from "./imports";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
@@ -26,7 +32,7 @@ import "./style.css";
 import "./terminal.css";
 
 const fileOnly = import.meta.env.MODE === "hosted";
-const now = new Date().getUTCFullYear();
+
 const colors = ["#ff783e", "#a796ff", "#71e3af", "#70c5ff", "#ff83af"];
 const fields = [
   ...metrics,
@@ -93,7 +99,9 @@ function Connect({ year, data, save, close }) {
       }
       if (!rows?.length)
         throw Error(
-          "No usage found for " + year + ". Try another year or import a file.",
+          "No usage found for " +
+            year +
+            ". Import a file containing 2026 usage.",
         );
       if (!controller.current?.signal.aborted) save(id, rows);
     } catch (e) {
@@ -124,7 +132,7 @@ function Connect({ year, data, save, close }) {
             <p>
               {fileOnly
                 ? "Select a source and import your usage files. No sign-in required. Only aggregated stats are saved in this browser."
-                : "Choose a provider to replace the demo with your usage. Add more to combine totals."}
+                : "Choose a provider to load your 2026 usage. Add more to combine totals."}
             </p>
             <input
               type="search"
@@ -254,7 +262,7 @@ function Connect({ year, data, save, close }) {
               Import files
             </button>
             {data[id] && (
-              <p>Syncing again replaces this provider’s saved year.</p>
+              <p>Syncing again replaces this provider’s 2026 usage.</p>
             )}
             {busy && <p role="status">Reading usage…</p>}
             {error && <p role="alert">{error}</p>}
@@ -285,7 +293,7 @@ function Panorama({ scene, color, live = false }) {
     </div>
   );
 }
-function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
+function Editor({ auto, mode, s, config, update, close, filter }) {
   const ref = useRef(),
     box = useRef();
   const [busy, setBusy] = useState(false),
@@ -373,7 +381,6 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
             <div className="row">
               <Brand />
               {s.year}
-              {demoMode ? " / DEMO" : ""}
             </div>
             <Panorama scene={scene} color={color} />
             <Title />
@@ -385,7 +392,7 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
             {show("Activity") && <Activity s={s} range={range} />}
             {show("Monthly usage") &&
               (showTiming ? (
-                <TimeOfDay s={s} sample={demoMode} />
+                <TimeOfDay s={s} />
               ) : (
                 <Monthly s={s} mode={mode} config={config} />
               ))}
@@ -536,7 +543,7 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
     </Modal>
   );
 }
-function StartOptions({ year, sample, connect }) {
+function StartOptions({ year, empty, connect }) {
   const [copied, setCopied] = useState(false);
   const input = useRef();
   const prompt =
@@ -583,7 +590,7 @@ function StartOptions({ year, sample, connect }) {
       <div className="panel startPath">
         <h2>
           <Glyph>{"::"}</Glyph>
-          {sample ? "Choose a provider" : "Connected sources"}
+          {empty ? "Choose a provider" : "Connected sources"}
         </h2>
         <p>
           {fileOnly
@@ -592,7 +599,7 @@ function StartOptions({ year, sample, connect }) {
         </p>
         <div className="startAction">
           <button className="primary" onClick={connect}>
-            {sample
+            {empty
               ? fileOnly
                 ? "Import usage"
                 : "Connect providers"
@@ -625,8 +632,7 @@ function App() {
       scene: ids[(ids.indexOf(config.scene) + step + ids.length) % ids.length],
     });
   }
-  const [year, setYear] = useState(now),
-    [filter, setFilter] = useState(""),
+  const [filter, setFilter] = useState(""),
     [modal, open] = useState("");
   const [saved, setSaved] = useState(() =>
     JSON.parse(localStorage.wrapped || "{}"),
@@ -640,12 +646,12 @@ function App() {
     color: colors[0],
     visible: fields,
   });
-  const data = saved[year],
-    sample = !data;
-  const all = useMemo(() => data || demo(year), [data, year]);
+  const data = saved[year];
+  const empty = !data || !Object.keys(data).length;
   const s = useMemo(
-    () => analyze(filter ? { [filter]: all[filter] } : all, year),
-    [filter, all, year],
+    () =>
+      empty ? null : analyze(filter ? { [filter]: data[filter] } : data, year),
+    [filter, data, empty],
   );
   function save(id, rows) {
     const next = { ...saved, [year]: { ...data, [id]: rows } };
@@ -664,7 +670,7 @@ function App() {
           <Brand />
           <span className="status">
             <Glyph>{"●"}</Glyph>
-            {sample ? "Demo data" : "Your data"}
+            {empty ? "2026" : "Your data"}
           </span>
           <a
             className="skillLink"
@@ -716,81 +722,65 @@ function App() {
           </p>
         </div>
         <StartOptions
-          key={year}
           year={year}
-          sample={sample}
+          empty={empty}
           connect={() => open("connect")}
         />
-        <div className="toolbar row">
-          <label>
-            <Glyph>{"#"}</Glyph>
-            {year}
-            <Glyph>{"▾"}</Glyph>
-            <select
-              aria-label="Year"
-              value={year}
-              onChange={(e) => {
-                setYear(+e.target.value);
-                setFilter("");
-              }}
-            >
-              {Array.from({ length: now - 2019 }, (_, i) => (
-                <option key={i}>{now - i}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <Glyph>{"::"}</Glyph>
-            {filter ? sources[filter][0] : "All providers"}
-            <Glyph>{"▾"}</Glyph>
-            <select
-              aria-label="Provider"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            >
-              <option value="">All providers</option>
-              {Object.keys(all).map((k) => (
-                <option key={k} value={k}>
-                  {sources[k][0]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button onClick={edit}>
-            <Glyph>{"≡"}</Glyph>
-            Customize
-          </button>
-          <button className="primary" onClick={() => open("export")}>
-            <Glyph>{"↓"}</Glyph>
-            Export card
-          </button>
-        </div>
-        <Metrics s={s} />
-        <Activity
-          s={s}
-          range={config.range}
-          onChange={(range) => update({ ...config, range })}
-        />
-        <div className="bottom">
-          <Monthly
-            s={s}
-            mode={mode}
-            setMode={setMode}
-            config={config}
-            update={update}
-          />
-          <Providers s={s} />
-          <Models s={s} />
-        </div>
-        <Highlights s={s} sample={sample} />{" "}
+        {s && (
+          <>
+            <div className="toolbar row">
+              <label>
+                <Glyph>{"::"}</Glyph>
+                {filter ? sources[filter][0] : "All providers"}
+                <Glyph>{"▾"}</Glyph>
+                <select
+                  aria-label="Provider"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                >
+                  <option value="">All providers</option>
+                  {Object.keys(data).map((k) => (
+                    <option key={k} value={k}>
+                      {sources[k][0]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button onClick={edit}>
+                <Glyph>{"≡"}</Glyph>
+                Customize
+              </button>
+              <button className="primary" onClick={() => open("export")}>
+                <Glyph>{"↓"}</Glyph>
+                Export card
+              </button>
+            </div>
+            <Metrics s={s} />
+            <Activity
+              s={s}
+              range={config.range}
+              onChange={(range) => update({ ...config, range })}
+            />
+            <div className="bottom">
+              <Monthly
+                s={s}
+                mode={mode}
+                setMode={setMode}
+                config={config}
+                update={update}
+              />
+              <Providers s={s} />
+              <Models s={s} />
+            </div>
+            <Highlights s={s} />
+          </>
+        )}
         <footer>
           <Rule index={17} />
           {fileOnly
             ? "Processed in your browser · UTC · "
             : "Local scans use device time · APIs use UTC · "}
-          {sample
-            ? "Showing sample usage for " + year
-            : "Stored on this device"}
+          Usage stays on this device
           <br />
           <a href="https://ascii.rest/" target="_blank" rel="noreferrer">
             [ art by ascii.rest ]
@@ -809,7 +799,7 @@ function App() {
             config,
             update,
             filter,
-            demoMode: sample,
+
             close: () => open(""),
           }}
         />

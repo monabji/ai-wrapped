@@ -1,3 +1,4 @@
+import { wrappedYear } from "./stats.js";
 // Usage API middleware: node builtins only. Never logs keys, prompts or upstream bodies.
 import { createReadStream } from "node:fs";
 import { geminiUsage } from "./gemini.js";
@@ -742,8 +743,8 @@ async function usage(req, signal) {
   checkOrigin(req);
   const { provider, year: rawYear, key: rawKey } = await readBody(req);
   const year = Number(rawYear);
-  if (!Number.isInteger(year) || year < 2020 || year > new Date().getFullYear())
-    throw new HttpError(400, "Choose a valid year.");
+  if (year !== wrappedYear)
+    throw new HttpError(400, "AI Wrapped only supports 2026.");
 
   if (Object.hasOwn(local, provider)) {
     checkLocal(req);

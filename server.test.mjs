@@ -185,9 +185,10 @@ test("codex: reads plain and compressed logs without repeats or fork history", a
       },
     ],
   });
-  assert.deepEqual((await post({ provider: "codex-local", year: 2025 })).json, {
-    rows: [],
-  });
+  assert.equal(
+    (await post({ provider: "codex-local", year: 2025 })).status,
+    400,
+  );
 });
 
 test("claude: counts each response once", async () => {
@@ -288,7 +289,7 @@ test("openai: follows pages", async () => {
   const calls = mockFetch((_, n) => ({
     data: [
       {
-        start_time: Date.UTC(2025, 0, n) / 1000,
+        start_time: Date.UTC(2026, 0, n) / 1000,
         results: [
           {
             model: "gpt-x",
@@ -303,10 +304,10 @@ test("openai: follows pages", async () => {
     has_more: n === 1,
     next_page: n === 1 ? "p2" : null,
   }));
-  const { json } = await post({ provider: "openai", year: 2025, key: KEY });
+  const { json } = await post({ provider: "openai", year: 2026, key: KEY });
   assert.deepEqual(
     json.rows,
-    ["2025-01-01", "2025-01-02"].map((date) => ({
+    ["2026-01-01", "2026-01-02"].map((date) => ({
       date,
       tokens: 13,
       requests: 2,
@@ -329,14 +330,14 @@ const usage = {
 const legacy = {
   data: [
     {
-      starting_at: "2025-02-03T00:00:00Z",
+      starting_at: "2026-02-03T00:00:00Z",
       results: [{ model: "claude-x", ...usage }],
     },
   ],
   has_more: false,
 };
 
-test("anthropic: uses analytics, or the legacy report for older years", async () => {
+test("anthropic: uses analytics, or the legacy report when analytics is unavailable", async () => {
   let calls = mockFetch((_, n) => ({
     data:
       n === 1
@@ -362,13 +363,15 @@ test("anthropic: uses analytics, or the legacy report for older years", async ()
       86_400_000;
     assert.ok(days > 0 && days <= 31);
   }
-  calls = mockFetch(() => legacy);
-  ({ json } = await post({ provider: "anthropic", year: 2025, key: KEY }));
+  calls = mockFetch((_, n) =>
+    n === 1 ? new Response("", { status: 404 }) : legacy,
+  );
+  ({ json } = await post({ provider: "anthropic", year: 2026, key: KEY }));
   assert.deepEqual(json.rows, [
-    { date: "2025-02-03", tokens: 15, requests: 0, model: "claude-x" },
+    { date: "2026-02-03", tokens: 15, requests: 0, model: "claude-x" },
   ]);
   assert.equal(
-    calls[0].url.pathname,
+    calls[1].url.pathname,
     "/v1/organizations/usage_report/messages",
   );
 });
@@ -379,7 +382,7 @@ test("cursor: reads events in 30-day windows", async () => {
       n === 1
         ? [
             {
-              timestamp: String(Date.UTC(2025, 0, 1)),
+              timestamp: String(Date.UTC(2026, 0, 1)),
               model: "m",
               tokenUsage: {
                 inputTokens: 1,
@@ -388,17 +391,21 @@ test("cursor: reads events in 30-day windows", async () => {
                 cacheWriteTokens: 4,
               },
             },
-            { timestamp: String(Date.UTC(2025, 0, 1)), model: "m" },
+            { timestamp: String(Date.UTC(2026, 0, 1)), model: "m" },
           ]
         : [],
     pagination: { hasNextPage: false },
   }));
-  const { json } = await post({ provider: "cursor", year: 2025, key: KEY });
+  const { json } = await post({ provider: "cursor", year: 2026, key: KEY });
   assert.deepEqual(json.rows, [
-    { date: "2025-01-01", tokens: 10, requests: 2, model: "m" },
+    { date: "2026-01-01", tokens: 10, requests: 2, model: "m" },
   ]);
-  assert.equal(calls.length, 13);
-  assert.equal(calls.at(-1).body.endDate, Date.UTC(2026, 0, 1) - 1);
+  const days = Math.min(
+    365,
+    Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 86400000) + 1,
+  );
+  assert.equal(calls.length, Math.ceil(days / 30));
+  assert.equal(calls.at(-1).body.endDate, Date.UTC(2026, 0, 1 + days) - 1);
 });
 
 test("xai: finds the team and splits incomplete ranges", async () => {
@@ -412,9 +419,9 @@ test("xai: finds the team and splits incomplete ranges", async () => {
     } = body.analyticsRequest;
     if (!limited)
       return ((limited = true), { limitReached: true, timeSeries: [] });
-    if (!timeRange.startTime.startsWith("2025-01-01"))
+    if (!timeRange.startTime.startsWith("2026-01-01"))
       return { timeSeries: [] };
-    const dataPoints = [{ timestamp: "2025-01-01T00:00:00Z", values: [4] }];
+    const dataPoints = [{ timestamp: "2026-01-01T00:00:00Z", values: [4] }];
     return {
       timeSeries:
         name === "units"
@@ -425,9 +432,9 @@ test("xai: finds the team and splits incomplete ranges", async () => {
           : [{ group: ["Chat grok-x"], dataPoints }],
     };
   });
-  const { json } = await post({ provider: "xai", year: 2025, key: KEY });
+  const { json } = await post({ provider: "xai", year: 2026, key: KEY });
   assert.deepEqual(json.rows, [
-    { date: "2025-01-01", tokens: 4, requests: 4, model: "grok-x" },
+    { date: "2026-01-01", tokens: 4, requests: 4, model: "grok-x" },
   ]);
   assert.equal(calls.length, 5);
 });
@@ -436,7 +443,7 @@ test("provider errors do not expose the key or response", async () => {
   mockFetch(() => new Response(`bad ${KEY}`, { status: 401 }));
   const { status, text } = await post({
     provider: "openai",
-    year: 2025,
+    year: 2026,
     key: KEY,
   });
   assert.equal(status, 401);

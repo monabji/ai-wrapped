@@ -6,7 +6,7 @@ A local dashboard with a daily activity calendar, monthly line and bar charts, p
 
 Use Node 22.15+ with npm. Run `npm ci`, then `npm run dev`. Open the loopback address printed by Vite. For the compiled version run `npm run build` followed by `npm start`. Both commands enable local scans. Run `npx vite` instead to leave local scans disabled. Serve this on your own machine only. Do not expose the dev or preview server over a tunnel.
 
-Choose the year, then **Connect providers**. A year without saved data shows labeled demo usage. The first successful import replaces that year's demo. Reconnecting replaces only that provider and year. Remove a saved source from **Manage providers**. Use the monthly chart selector to change the bar metric. **Customize** controls the caption, color and included stats. **Export card** downloads the current design.
+AI Wrapped covers 2026 only. Connect or import a source to see the dashboard and export a card. Reconnecting replaces only that provider and year. Remove a saved source from **Manage providers**. Use the monthly chart selector to change the bar metric. **Customize** controls the caption, color and included stats. **Export card** downloads the current design.
 
 ## Sources
 

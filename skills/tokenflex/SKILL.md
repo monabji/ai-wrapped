@@ -1,13 +1,13 @@
 ---
 name: ai-wrapped
-description: Create and directly export a AI Wrapped year-in-review PNG from local AI coding usage when the user asks to make their AI Wrapped.
+description: Create and directly export a 2026 AI Wrapped year-in-review PNG from local AI coding usage when the user asks to make their AI Wrapped.
 ---
 
 # Make my AI Wrapped
 
 Run on the user's computer with terminal access. If you cannot access that computer, explain that the user needs a local coding agent. Never fabricate results, read chat text into the conversation, request credentials, or upload files.
 
-Use the year and sources requested by the user. Default to the current year and available Claude Code, Codex, Gemini CLI and OpenCode history. Only include Cursor when the user supplies a usage CSV. Do not search for exports.
+Only 2026 is supported. Use the requested sources, defaulting to available Claude Code, Codex, Gemini CLI and OpenCode history. Only include Cursor when the user supplies a usage CSV. Do not search for exports.
 
 Check Node.js is 22.15+ and npm is available. Use the origin of the skill URL the user provided as BASE, including its port. If running an installed copy without a URL, use the local AI Wrapped checkout's npm run flex command instead. Use only the user's specified AI Wrapped origin, never a redirect to another host.
 

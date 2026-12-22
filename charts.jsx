@@ -394,7 +394,7 @@ export function Models({ s }) {
   );
 }
 
-export function Highlights({ s, sample }) {
+export function Highlights({ s }) {
   const covered = s.timeBands.reduce((a, b) => a + b, 0);
   const lines = [
     [
@@ -445,7 +445,7 @@ export function Highlights({ s, sample }) {
             ))}
           </dl>
         </section>
-        {covered > 0 && <TimeOfDay s={s} sample={sample} />}
+        {covered > 0 && <TimeOfDay s={s} />}
       </div>
       <section className="panel leaders">
         <h2>
@@ -466,7 +466,7 @@ export function Highlights({ s, sample }) {
   );
 }
 
-export function TimeOfDay({ s, sample }) {
+export function TimeOfDay({ s }) {
   const covered = s.timeBands.reduce((a, b) => a + b, 0);
   if (!covered) return null;
   return (
@@ -485,8 +485,8 @@ export function TimeOfDay({ s, sample }) {
         </div>
       ))}
       <small>
-        {sample ? "Demo" : "Local scans"} · Device time · {compact(covered)} of{" "}
-        {compact(s.tokens)} tokens
+        Local scans · Device time · {compact(covered)} of {compact(s.tokens)}{" "}
+        tokens
       </small>
     </section>
   );

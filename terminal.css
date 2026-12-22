@@ -676,3 +676,8 @@ article > footer.cardDomain {
   left: 26px;
   right: 26px;
 }
+@media (max-width: 720px) {
+  .toolbar label:first-child {
+    grid-column: 1/-1;
+  }
+}

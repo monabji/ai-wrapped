@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { scanHistory } from "./server.mjs";
 import { importFiles } from "./imports.js";
-import { analyze, sources } from "./stats.js";
+import { analyze, sources, wrappedYear as year } from "./stats.js";
 import { scenes } from "./scenes.js";
 
 async function run() {
@@ -19,10 +19,8 @@ async function run() {
       ]),
     ),
   });
-  const now = new Date().getFullYear(),
-    year = Number(args.year ?? now);
-  if (!Number.isInteger(year) || year < 2020 || year > now)
-    throw Error("Choose a year from 2020 through " + now);
+  if (args.year !== undefined && Number(args.year) !== year)
+    throw Error("AI Wrapped only supports 2026.");
   if (args.scene && !Object.hasOwn(scenes, args.scene))
     throw Error("Choose a scene: " + Object.keys(scenes).join(", "));
   const ids = ["codex", "claude", "opencode", "gemini"];
@@ -81,7 +79,7 @@ async function run() {
     );
   }
   const stats = analyze(data, year);
-  if (!stats.active) throw Error("No usage found. No demo card was generated.");
+  if (!stats.active) throw Error("No 2026 usage found.");
   const root = fileURLToPath(new URL("./site/", import.meta.url));
   const executablePath = [
     process.env.CHROMIUM,
@@ -116,7 +114,7 @@ async function run() {
       { data, year },
     );
     await page.goto("https://tokenflex.top/");
-    await page.getByLabel("Year", { exact: true }).selectOption(String(year));
+
     await page
       .getByText("Your data", { exact: true })
       .waitFor({ timeout: 5000 });

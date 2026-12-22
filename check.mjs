@@ -17,6 +17,12 @@ try {
   p.on("console", (m) => m.type() === "error" && console.log(m.text()));
   await p.goto(server.resolvedUrls.local[0], { waitUntil: "networkidle" });
 
+  assert.equal(
+    await p.locator("main .metrics,select[aria-label=Year]").count(),
+    0,
+  );
+  assert.equal(await p.getByText("Export card").count(), 0);
+  assert.match(await p.getByLabel("Agent prompt").inputValue(), /2026/);
   const art = p.locator(".gallery canvas");
   const frame = () => art.evaluate((canvas) => canvas.toDataURL());
   await p.getByRole("button", { name: "Pause animation" }).click();
@@ -50,16 +56,25 @@ try {
     );
   }
   await p.getByRole("button", { name: "Previous scene" }).click();
+  await p.evaluate(() => {
+    localStorage.wrapped = JSON.stringify({
+      2026: {
+        cursor: ["A", "B", "C"].map((model, i) => ({
+          date: "2026-08-01",
+          tokens: 100 + i,
+          requests: 1,
+          model,
+          timeBands: [100 + i, 0, 0, 0],
+        })),
+      },
+    });
+  });
+  await p.reload();
   await p.getByLabel("Monthly metric").selectOption("Active days");
   await p.getByLabel("Provider", { exact: true }).selectOption("cursor");
   await p.getByLabel("Provider", { exact: true }).selectOption("");
   const grid = p.locator("main .grid i");
-  assert.equal(
-    await grid.count(),
-    new Date(Date.UTC(new Date().getUTCFullYear(), 1, 29)).getUTCMonth() === 1
-      ? 366
-      : 365,
-  );
+  assert.equal(await grid.count(), 365);
   async function square(locator) {
     const rect = await locator.first().boundingBox();
     assert.ok(
@@ -134,15 +149,16 @@ try {
   assert.ok(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
+  await p.getByText("Manage providers").click();
+  await p.getByLabel("Remove Cursor").click();
+  assert.equal(await p.locator("main .metrics").count(), 0);
   await p.getByText("Connect providers").click();
   await p.locator(".source button").nth(2).click();
   await p.locator("input[type=file]").setInputFiles({
     name: "usage.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(
-      "date,tokens,requests,model\n" +
-        new Date().getUTCFullYear() +
-        "-01-01,999,3,Test",
+      "date,tokens,requests,model\n" + 2026 + "-01-01,999,3,Test",
     ),
   });
   await p.getByText("999", { exact: true }).first().waitFor({ timeout: 2500 });
