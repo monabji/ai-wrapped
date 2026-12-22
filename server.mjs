@@ -1,6 +1,7 @@
 // Usage API middleware: node builtins only. Never logs keys, prompts or upstream bodies.
 import { createReadStream } from "node:fs";
-import { readdir, stat } from "node:fs/promises";
+import { geminiUsage } from "./gemini.js";
+import { readdir, stat, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -641,7 +642,33 @@ async function opencodeLocal({ year, rows }) {
 // ---------- HTTP ----------
 
 const remote = { openai, anthropic, cursor, xai };
+async function geminiLocal({ rows }) {
+  const paths = await logFiles(
+    [join(homedir(), ".gemini", "tmp")],
+    /^session-.*\.jsonl?$/,
+  );
+  const seen = new Map();
+  for (const path of paths) {
+    const visit = (entry) => {
+      const m = geminiUsage(entry);
+      if (m) seen.set(m.id, m);
+    };
+    if (path.endsWith(".jsonl")) await readEntries(path, ['"tokens"'], visit);
+    else {
+      let session;
+      try {
+        session = JSON.parse(await readFile(path, "utf8"));
+      } catch {
+        continue;
+      }
+      for (const m of session.messages ?? []) visit(m);
+    }
+  }
+  for (const m of seen.values())
+    rows.add(localDate(m.time), m.model, m.tokens, 1, m.time);
+}
 const local = {
+  "gemini-local": geminiLocal,
   "codex-local": codexLocal,
   "claude-local": claudeLocal,
   "opencode-local": opencodeLocal,
@@ -773,4 +800,13 @@ export async function api(req, res, next) {
     ...(status === 413 && { connection: "close" }),
   });
   res.end(JSON.stringify(body));
+}
+
+// For the local export command only. HTTP callers still pass through checkLocal.
+export async function scanHistory(provider, year) {
+  if (!Object.hasOwn(local, provider))
+    throw new Error("Unsupported local provider");
+  const rows = rowSet(year);
+  await local[provider]({ year, rows });
+  return rows.list();
 }

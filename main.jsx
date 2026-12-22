@@ -39,7 +39,7 @@ function Brand() {
   return (
     <b className="brand">
       <Glyph>{">_"}</Glyph>
-      ai<span>.</span>wrapped
+      token<span>.</span>flex
     </b>
   );
 }
@@ -103,6 +103,11 @@ function Connect({ year, data, save, close }) {
     }
   }
   const local = id.endsWith("-local");
+  const [search, setSearch] = useState("");
+  const matches = Object.keys(sources).filter((k) =>
+    sources[k][0].toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const remote = (k) => ["openai", "anthropic", "cursor", "xai"].includes(k);
   return (
     <Modal close={close}>
       <div className="connect">
@@ -121,34 +126,46 @@ function Connect({ year, data, save, close }) {
                 ? "Select a source and import your usage files. No sign-in required. Only aggregated stats are saved in this browser."
                 : "Choose a provider to replace the demo with your usage. Add more to combine totals."}
             </p>
-            {Object.keys(sources).map((k) => (
-              <div className="source" key={k}>
-                <button onClick={() => select(k)}>
-                  <Logo id={k} />
-                  {sources[k][0]}
-                  <small>
-                    {data[k]
-                      ? "Connected"
-                      : fileOnly
-                        ? "File"
-                        : k.endsWith("-local")
-                          ? "Local or file"
-                          : k === "other"
-                            ? "File"
-                            : "API or file"}
-                  </small>
-                  <Glyph>{"+"}</Glyph>
-                </button>
-                {data[k] && (
-                  <button
-                    aria-label={"Remove " + sources[k][0]}
-                    onClick={() => save(k, null)}
-                  >
-                    <Glyph>{"−"}</Glyph>
+            <input
+              type="search"
+              placeholder={"Search " + Object.keys(sources).length + " sources"}
+              aria-label="Search providers"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <div className="sourceList">
+              {!matches.length && (
+                <button onClick={() => select("other")}>Import as Other</button>
+              )}
+              {matches.map((k) => (
+                <div className="source" key={k}>
+                  <button onClick={() => select(k)}>
+                    <Logo id={k} />
+                    {sources[k][0]}
+                    <small>
+                      {data[k]
+                        ? "Connected"
+                        : fileOnly
+                          ? "File"
+                          : k.endsWith("-local")
+                            ? "Local or file"
+                            : !remote(k)
+                              ? "File"
+                              : "API or file"}
+                    </small>
+                    <Glyph>{"+"}</Glyph>
                   </button>
-                )}
-              </div>
-            ))}
+                  {data[k] && (
+                    <button
+                      aria-label={"Remove " + sources[k][0]}
+                      onClick={() => save(k, null)}
+                    >
+                      <Glyph>{"−"}</Glyph>
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
           </>
         ) : (
           <>
@@ -162,7 +179,7 @@ function Connect({ year, data, save, close }) {
               <Glyph>{"←"}</Glyph>
               All providers
             </button>
-            {!fileOnly && id !== "other" && (
+            {!fileOnly && (local || remote(id)) && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -173,6 +190,7 @@ function Connect({ year, data, save, close }) {
                   {local
                     ? "Read usage from " +
                       {
+                        "gemini-local": "~/.gemini/tmp",
                         "claude-local": "~/.claude/projects",
                         "codex-local": "~/.codex sessions",
                         "opencode-local": "the local OpenCode database",
@@ -201,6 +219,8 @@ function Connect({ year, data, save, close }) {
               </form>
             )}
             <p>
+              {id === "antigravity" &&
+                "Choose a dated Antigravity token usage export. Raw conversation databases are unsupported. "}
               {id === "cursor"
                 ? "Export usage CSV from your Cursor dashboard. "
                 : local
@@ -209,6 +229,8 @@ function Connect({ year, data, save, close }) {
                         "Select JSONL session files from ~/.claude/projects. ",
                       "codex-local":
                         "Select rollout JSONL files from ~/.codex/sessions. ",
+                      "gemini-local":
+                        "Select session JSON or JSONL files from ~/.gemini/tmp. ",
                       "opencode-local":
                         "Select exported OpenCode session JSON files. ",
                     }[id]
@@ -324,7 +346,7 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
         style: { transform: "none" },
       });
       if (!blob) throw Error();
-      const file = new File([blob], "ai-wrapped-" + s.year + ".png", {
+      const file = new File([blob], "tokenflex-" + s.year + ".png", {
         type: "image/png",
       });
       if (share && navigator.canShare?.({ files: [file] }))
@@ -370,13 +392,16 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
               ))}
             {show("Providers") && (
               <div className="mini">
-                {s.breakdown.map(({ id, total }) => (
+                {s.breakdown.slice(0, 6).map(({ id, total }) => (
                   <span key={id}>
                     <Logo id={id} />
                     {sources[id][0]}{" "}
                     {Math.round((100 * total) / (s.tokens || 1))}%
                   </span>
                 ))}
+                {s.breakdown.length > 6 && (
+                  <span>+{s.breakdown.length - 6} more</span>
+                )}
               </div>
             )}
             {show("Top 3 models") && <Models s={s} />}
@@ -511,6 +536,46 @@ function Editor({ auto, mode, s, config, update, close, demoMode, filter }) {
     </Modal>
   );
 }
+function AgentPrompt({ year }) {
+  const [copied, setCopied] = useState(false);
+  const input = useRef();
+  const prompt =
+    "Make my " +
+    year +
+    " TokenFlex and export the PNG. Follow " +
+    location.origin +
+    "/skill.md";
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      input.current.focus();
+      input.current.select();
+    }
+  }
+  return (
+    <div className="agentPrompt">
+      <div>
+        Paste into your local coding agent{" "}
+        <a href="/skill.md" target="_blank" rel="noreferrer">
+          [ skill.md ]
+        </a>
+      </div>
+      <div>
+        <input
+          readOnly
+          aria-label="Agent prompt"
+          ref={input}
+          value={prompt}
+          onFocus={(e) => e.target.select()}
+        />
+        <button onClick={copy}>{copied ? "Copied" : "Copy prompt"}</button>
+      </div>
+    </div>
+  );
+}
 function App() {
   const [mode, setMode] = useState("Tokens");
   const [paused, setPaused] = useState(false);
@@ -611,6 +676,7 @@ function App() {
             Your year in AI, visualized.<span>█</span>
           </p>
         </div>
+        <AgentPrompt year={year} />
         <div className="toolbar row">
           <label>
             <Glyph>{"#"}</Glyph>

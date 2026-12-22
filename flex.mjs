@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+import { parseArgs } from "node:util";
+import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import { resolve, basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+import { scanHistory } from "./server.mjs";
+import { importFiles } from "./imports.js";
+import { analyze, sources } from "./stats.js";
+import { scenes } from "./scenes.js";
+
+async function run() {
+  const { values: args } = parseArgs({
+    options: Object.fromEntries(
+      ["year", "provider", "cursor", "file", "scene", "output"].map((k) => [
+        k,
+        { type: "string" },
+      ]),
+    ),
+  });
+  const now = new Date().getFullYear(),
+    year = Number(args.year ?? now);
+  if (!Number.isInteger(year) || year < 2020 || year > now)
+    throw Error("Choose a year from 2020 through " + now);
+  if (args.scene && !Object.hasOwn(scenes, args.scene))
+    throw Error("Choose a scene: " + Object.keys(scenes).join(", "));
+  const ids = ["codex", "claude", "opencode", "gemini"];
+  if (
+    args.provider &&
+    !ids.includes(args.provider) &&
+    !Object.hasOwn(sources, args.provider)
+  )
+    throw Error("Unknown provider");
+  if (
+    args.provider &&
+    !ids.includes(args.provider) &&
+    !args.file &&
+    !args.cursor
+  )
+    throw Error("Supply --file with a usage export");
+  const out = resolve(args.output || "tokenflex-" + year + ".png");
+  if (!out.endsWith(".png") || existsSync(out))
+    throw Error("Choose a new PNG path with --output");
+  const data = {};
+  for (const id of ids) {
+    if (args.file || (args.provider && args.provider !== id)) continue;
+    try {
+      const rows = await scanHistory(id + "-local", year);
+      if (rows.length) data[id + "-local"] = rows;
+      else console.warn("Skipped " + id + ": no records for " + year);
+    } catch (e) {
+      console.warn(
+        "Skipped " +
+          id +
+          ": " +
+          (e.status ? e.message : "could not read local history"),
+      );
+    }
+  }
+  if (args.cursor && (!args.provider || args.provider === "cursor")) {
+    data.cursor = await importFiles(
+      [
+        {
+          name: basename(args.cursor),
+          text: () => readFile(args.cursor, "utf8"),
+        },
+      ],
+      "cursor",
+      year,
+    );
+  }
+  if (args.file) {
+    const id = ids.includes(args.provider)
+      ? args.provider + "-local"
+      : args.provider || "other";
+    data[id] = await importFiles(
+      [{ name: basename(args.file), text: () => readFile(args.file, "utf8") }],
+      id,
+      year,
+    );
+  }
+  const stats = analyze(data, year);
+  if (!stats.active) throw Error("No usage found. No demo card was generated.");
+  const root = fileURLToPath(new URL("./site/", import.meta.url));
+  const executablePath = [
+    process.env.CHROMIUM,
+    "/usr/bin/chromium",
+    "/usr/bin/google-chrome",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    join(
+      process.env.PROGRAMFILES || "C:/Program Files",
+      "Google/Chrome/Application/chrome.exe",
+    ),
+    chromium.executablePath(),
+  ].find((p) => p && existsSync(p));
+  if (!executablePath)
+    throw Error("Set CHROMIUM to a Chrome or Chromium executable.");
+  const browser = await chromium.launch({ executablePath });
+  try {
+    const page = await browser.newPage({ serviceWorkers: "block" });
+    // Serve bundled files from memory-intercepted routes. No listening port or live website.
+    await page.route("**/*", (route) => {
+      const u = new URL(route.request().url());
+      if (u.origin !== "https://tokenflex.top") return route.abort();
+      const path = resolve(
+        root,
+        "." + (u.pathname === "/" ? "/index.html" : u.pathname),
+      );
+      if (!path.startsWith(root) || !existsSync(path)) return route.abort();
+      return route.fulfill({ path });
+    });
+    await page.addInitScript(
+      ({ data, year }) =>
+        (localStorage.wrapped = JSON.stringify({ [year]: data })),
+      { data, year },
+    );
+    await page.goto("https://tokenflex.top/");
+    await page.getByLabel("Year", { exact: true }).selectOption(String(year));
+    await page
+      .getByText("Your data", { exact: true })
+      .waitFor({ timeout: 5000 });
+    await page.getByText("Customize", { exact: true }).click();
+    if (args.scene)
+      await page
+        .getByRole("button", { name: scenes[args.scene], exact: true })
+        .click();
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 15000 }),
+      page.getByText("Download PNG", { exact: true }).click(),
+    ]);
+    const png = await readFile(await download.path());
+    if (
+      png.toString("ascii", 1, 4) !== "PNG" ||
+      png.readUInt32BE(16) !== 1080 ||
+      png.readUInt32BE(20) !== 1920
+    )
+      throw Error("PNG export verification failed");
+    await writeFile(out, png, { flag: "wx" });
+    console.log(
+      JSON.stringify({
+        file: out,
+        year,
+        providers: Object.keys(data),
+        tokens: stats.tokens,
+        activeDays: stats.active,
+      }),
+    );
+  } finally {
+    await browser.close();
+  }
+}
+run().catch((err) => {
+  console.error(err.message);
+  process.exitCode = 1;
+});

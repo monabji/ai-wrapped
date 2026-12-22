@@ -9,7 +9,8 @@
     "start": "WRAPPED_LOCAL=1 vite preview",
     "smoke": "node check.mjs",
     "scenes": "node render-scenes.mjs",
-    "build:public": "vite build --mode hosted --outDir dist/hosted"
+    "build:public": "vite build --mode hosted --outDir dist/hosted && node pack-flex.mjs",
+    "flex": "npm run build:public && node dist/agent/flex.mjs"
   },
   "keywords": [],
   "type": "module",

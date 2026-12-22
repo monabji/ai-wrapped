@@ -177,3 +177,36 @@ test("clear errors", async () => {
     /No usage found for 2025/,
   );
 });
+test("Gemini CLI JSON and JSONL count each response once including cached tokens", async () => {
+  const entry = {
+    type: "gemini",
+    id: "g1",
+    model: "gemini-pro",
+    timestamp: "2026-04-02T01:00:00Z",
+    tokens: { input: 80, cached: 50, output: 20, total: 100 },
+  };
+  const files = [
+    {
+      name: "session-a.json",
+      text: async () => JSON.stringify({ messages: [entry] }),
+    },
+    { name: "session-b.jsonl", text: async () => JSON.stringify(entry) },
+  ];
+  assert.deepEqual(await importFiles(files, "gemini-local", 2026), [
+    { date: "2026-04-02", model: "gemini-pro", tokens: 100, requests: 1 },
+  ]);
+});
+test("Antigravity accepts dated usage exports", async () => {
+  const rows = await importFiles(
+    [
+      {
+        name: "export.csv",
+        text: async () =>
+          "date,tokens,requests,model\n2026-12-01,42199,53,Gemini",
+      },
+    ],
+    "antigravity",
+    2026,
+  );
+  assert.equal(rows[0].tokens, 42199);
+});

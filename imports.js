@@ -1,17 +1,18 @@
 // Browser-side usage file imports. Everything is parsed locally; nothing is sent anywhere.
 import Papa from "papaparse";
 
-const PROVIDERS = [
-  "cursor",
-  "xai",
-  "openai",
-  "anthropic",
-  "claude-local",
-  "codex-local",
-  "opencode-local",
-  "other",
-];
-
+import { sources } from "./stats.js";
+import { geminiUsage } from "./gemini.js";
+const PROVIDERS = Object.keys(sources);
+function collectGemini(entry, seen) {
+  const m = geminiUsage(entry);
+  if (!m) return false;
+  seen.set(
+    "gemini:" + m.id,
+    record(new Date(m.time).toISOString(), m.tokens, 1, m.model),
+  );
+  return true;
+}
 // Field names are compared lowercased with punctuation removed: "Input (w/ Cache Write)" -> "inputwcachewrite".
 const DATE_KEYS = [
   "date",
@@ -241,6 +242,11 @@ function parseJson(data, provider, seen, out) {
     : Array.isArray(data?.messages)
       ? data.messages
       : [data];
+  if (
+    provider.startsWith("gemini") &&
+    list.filter((item) => collectGemini(item, seen)).length
+  )
+    return;
   const rest = list.filter(
     (item) => !openCodeMessage(item?.info ?? item, seen),
   );
@@ -265,6 +271,7 @@ function parseJsonLines(text, provider, seen, out) {
       throw new Error(`invalid JSON on non-empty line ${index + 1}`);
     }
     if (!isObject(entry)) return;
+    if (provider.startsWith("gemini") && collectGemini(entry, seen)) return;
     const payload = entry.payload;
 
     // Claude Code: one message can span several lines, and resumed sessions repeat history.
