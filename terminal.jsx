@@ -71,6 +71,9 @@ export function Glyph({ children }) {
 
 // Shown as stills at the moment each one looks best (seconds in).
 const stillAt = 5;
+export const gifFrames = 30;
+export const gifDelay = 100;
+export const gifTime = (index) => 2 + ((index % gifFrames) * gifDelay) / 1000;
 
 export function artifactRenderer(canvas, scene, color) {
   const ctx = canvas.getContext("2d");
@@ -114,7 +117,8 @@ export function artifactRenderer(canvas, scene, color) {
 
 export function Artifact({ scene, color, live, thumb }) {
   const ref = useRef();
-  const frame = useRef(isAnimated(scene) ? 2 : stillAt);
+  const frame = useRef(isAnimated(scene) ? gifTime(0) : stillAt);
+  const previewIndex = useRef(0);
   useLayoutEffect(() => {
     const canvas = ref.current;
     const paint = artifactRenderer(canvas, scene, color);
@@ -125,15 +129,21 @@ export function Artifact({ scene, color, live, thumb }) {
     };
     draw(frame.current);
     if (!live || !isAnimated(scene)) return;
+    const preview = live === "preview";
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const timer = setInterval(() => {
       if (
-        !motion.matches &&
+        (preview || !motion.matches) &&
         !document.hidden &&
         canvas.getBoundingClientRect().bottom > 0
-      )
-        draw((performance.now() - start) / 1000);
-    }, 100);
+      ) {
+        draw(
+          preview
+            ? gifTime(++previewIndex.current)
+            : (performance.now() - start) / 1000,
+        );
+      }
+    }, gifDelay);
     return () => clearInterval(timer);
   }, [scene, color, live]);
   return (

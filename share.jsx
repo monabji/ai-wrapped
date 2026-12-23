@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Glyph, isAnimated } from "./terminal";
+import { Glyph, isAnimated, artifactRenderer, gifTime } from "./terminal";
 import { compact } from "./stats";
 
 const site = "https://tokenflex.codes";
@@ -81,7 +81,15 @@ export function ShareActions({
   async function draw() {
     const node = await ready();
     const { toBlob } = await import("html-to-image");
+    const art = isAnimated(scene) && node.querySelector(".panorama canvas");
     const blob = await toBlob(node, {
+      // PNG always uses the poster frame, even while previewing a GIF.
+      onCloneNode(original, copy) {
+        if (original !== art) return;
+        const poster = art.cloneNode(false);
+        artifactRenderer(poster, scene, color)(gifTime(0));
+        copy.src = poster.toDataURL();
+      },
       pixelRatio: 2,
       style: { transform: "none" },
     });

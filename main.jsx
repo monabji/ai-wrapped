@@ -564,6 +564,8 @@ const exampleCaption = "Example: yours goes here";
 function Editor({ mode, s, config, update, close, filter, addUsage }) {
   const card = useRef();
   const { name, color, match, visible, scene, range, size } = config;
+  const [playing, setPlaying] = useState(false);
+  const animated = isAnimated(scene);
   const timed = s.timeBands.some(Boolean);
   const showTiming = timed && config.timing;
   const ideas = [
@@ -598,10 +600,17 @@ function Editor({ mode, s, config, update, close, filter, addUsage }) {
         <div className="preview">
           <Card
             {...{ s, mode, filter, size, cardRef: card }}
+            live={playing && "preview"}
             config={
               addUsage ? { ...config, name: name || exampleCaption } : config
             }
           />
+          {animated && (
+            <button className="playGif" onClick={() => setPlaying(!playing)}>
+              <span aria-hidden="true">{playing ? "Ⅱ" : "▶"}</span>
+              {playing ? "Pause GIF" : "Play GIF"}
+            </button>
+          )}
         </div>
         <div className="options">
           <h3>Your card</h3>
@@ -620,7 +629,9 @@ function Editor({ mode, s, config, update, close, filter, addUsage }) {
               </button>
             ))}
           </div>
-          <p>{pixels(sizes[size])} · PNG</p>
+          <p>
+            {pixels(sizes[size])} · {animated ? "PNG / GIF" : "PNG"}
+          </p>
           <div className="subhead">
             Background <span>{scenes[scene]}</span>
           </div>
@@ -631,7 +642,10 @@ function Editor({ mode, s, config, update, close, filter, addUsage }) {
                 title={title}
                 aria-label={title}
                 aria-pressed={scene === id}
-                onClick={() => update({ ...config, scene: id })}
+                onClick={() => {
+                  setPlaying(false);
+                  update({ ...config, scene: id });
+                }}
               >
                 <Background scene={id} color={color} thumb />
                 {scene === id && <Glyph>{"✓"}</Glyph>}

@@ -1,6 +1,6 @@
 import { GIFEncoder, quantize, applyPalette } from "gifenc";
 import { toSvg } from "html-to-image";
-import { artifactRenderer } from "./terminal";
+import { artifactRenderer, gifTime, gifFrames, gifDelay } from "./terminal";
 
 export async function renderGif(card, scene, color, progress) {
   const art = card.querySelector(".panorama canvas");
@@ -11,8 +11,14 @@ export async function renderGif(card, scene, color, progress) {
 
   // Snapshot the card once. Replacing only the embedded artwork preserves
   // the CSS fades and foreground text without cloning every chart per frame.
-  const source = encodeURIComponent(art.toDataURL());
-  const svg = await toSvg(card, { style: { transform: "none" } });
+  // The preview can advance during capture. Use the frame actually cloned.
+  let source;
+  const svg = await toSvg(card, {
+    style: { transform: "none" },
+    onCloneNode(original, copy) {
+      if (original === art) source = encodeURIComponent(copy.src);
+    },
+  });
   const parts = svg.split(source);
   if (parts.length !== 2) throw Error("Missing animation layer");
 
@@ -22,11 +28,10 @@ export async function renderGif(card, scene, color, progress) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   const gif = GIFEncoder();
   const image = new Image();
-  const frames = 30;
   let palette;
-  for (let i = 0; i < frames; i++) {
+  for (let i = 0; i < gifFrames; i++) {
     if (!card.isConnected) throw new DOMException("Closed", "AbortError");
-    draw(2 + i / 10);
+    draw(gifTime(i));
     image.src = parts.join(encodeURIComponent(frame.toDataURL()));
     await image.decode();
     ctx.drawImage(image, 0, 0, width, height);
@@ -35,10 +40,10 @@ export async function renderGif(card, scene, color, progress) {
     palette ??= quantize(data, 256);
     gif.writeFrame(applyPalette(data, palette), width, height, {
       palette: i === 0 ? palette : undefined,
-      delay: 100,
+      delay: gifDelay,
       repeat: 0,
     });
-    progress(Math.round(((i + 1) / frames) * 100));
+    progress(Math.round(((i + 1) / gifFrames) * 100));
   }
   gif.finish();
   return new Blob([gif.bytesView()], { type: "image/gif" });
