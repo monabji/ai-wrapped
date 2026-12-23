@@ -561,7 +561,7 @@ function savedDesign() {
   }
 }
 const exampleCaption = "Example: yours goes here";
-function Editor({ mode, s, config, update, close, filter, addUsage }) {
+function Editor({ mode, s, config, update, close, filter }) {
   const card = useRef();
   const { name, color, match, visible, scene, range, size } = config;
   const [playing, setPlaying] = useState(false);
@@ -601,9 +601,7 @@ function Editor({ mode, s, config, update, close, filter, addUsage }) {
           <Card
             {...{ s, mode, filter, size, cardRef: card }}
             live={playing && "preview"}
-            config={
-              addUsage ? { ...config, name: name || exampleCaption } : config
-            }
+            config={config}
           />
           {animated && (
             <button className="playGif" onClick={() => setPlaying(!playing)}>
@@ -754,29 +752,19 @@ function Editor({ mode, s, config, update, close, filter, addUsage }) {
               </label>
             ))}
           </div>
-          {addUsage ? (
-            <div className="shareActions">
-              <button className="primary addUsage" onClick={addUsage}>
-                <Glyph>{"↗"}</Glyph>
-                Add your usage
-              </button>
-              <p>These numbers are an example. Add yours to share the card.</p>
-            </div>
-          ) : (
-            <ShareActions
-              card={card}
-              scene={scene}
-              color={color}
-              design={
-                size +
-                JSON.stringify([{ ...config, size: undefined }, mode, filter])
-              }
-              s={s}
-              visible={visible}
-              size={size}
-              setSize={(size) => update({ ...config, size })}
-            />
-          )}
+          <ShareActions
+            card={card}
+            scene={scene}
+            color={color}
+            design={
+              size +
+              JSON.stringify([{ ...config, size: undefined }, mode, filter])
+            }
+            s={s}
+            visible={visible}
+            size={size}
+            setSize={(size) => update({ ...config, size })}
+          />
         </div>
       </div>
     </Modal>
@@ -1056,19 +1044,7 @@ function App() {
         Object.entries(data).filter(([key]) => !keys.includes(key)),
       ),
     );
-  const edit = () => open("edit");
-  // From the example card to the ways of filling it with real numbers.
-  const addUsage = () => {
-    open("");
-    setTimeout(() =>
-      document.querySelector(".startOptions").scrollIntoView({
-        block: "center",
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "auto"
-          : "smooth",
-      }),
-    );
-  };
+  const edit = () => open(s ? "edit" : "connect");
   return (
     <>
       <header>
@@ -1234,15 +1210,14 @@ function App() {
           }}
         />
       )}
-      {modal === "edit" && (
+      {modal === "edit" && s && (
         <Editor
           mode={mode}
           {...{
-            s: s ?? example,
+            s,
             config,
             update,
-            filter: s && filter,
-            addUsage: !s && addUsage,
+            filter,
             close: () => open(""),
           }}
         />

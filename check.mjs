@@ -49,15 +49,10 @@ try {
   }
   assert.equal(new Set(seen).size, 4, seen.join());
   assert.equal(await siteAccent(), site);
-  // The example can be designed before any usage is added, but not shared.
   await p.getByRole("button", { name: "Customize your card" }).click();
-  await p.getByLabel("Card caption").fill("Mine soon");
-  assert.equal(await p.getByText("Download PNG").count(), 0);
-  await p.getByRole("button", { name: "Add your usage" }).click();
-  assert.equal(await p.locator("dialog").count(), 0);
-  assert.equal(await p.locator(".heroCard .caption").innerText(), "Mine soon");
-  await p.reload({ waitUntil: "networkidle" });
-  assert.equal(await p.locator(".heroCard .caption").innerText(), "Mine soon");
+  await p.getByLabel("Search providers").waitFor();
+  assert.equal(await p.getByLabel("Card caption").count(), 0);
+  await p.keyboard.press("Escape");
   // The default is a still scene; move to an animated one.
   while ((await p.locator(".sceneNav span").innerText()) !== "Planet")
     await p.getByRole("button", { name: "Next scene" }).click();
