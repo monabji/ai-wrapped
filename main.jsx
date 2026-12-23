@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
-import { Glyph, Rule, Artifact, artworks, isAnimated, Title } from "./terminal";
-
-import { Scene } from "./art";
+import { Glyph, Rule, isAnimated, Title } from "./terminal";
+import { Background, Brand, Card, pixels, sizes } from "./card";
+import { phone, SendToLaptop, ShareActions } from "./share";
+import { sampleUsage } from "./sample";
 import { scenes, tints } from "./scenes";
 import {
   Range,
@@ -37,7 +38,9 @@ import "@fontsource/ibm-plex-mono/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-600.css";
 import "./style.css";
 import "./terminal.css";
+import "./card.css";
 
+const small = matchMedia("(max-width: 720px)");
 const fileOnly = import.meta.env.MODE === "hosted";
 
 // The later ones are sampled from the wallpapers.
@@ -65,14 +68,6 @@ const fields = [
   "Providers",
   "Top 3 models",
 ];
-function Brand() {
-  return (
-    <b className="brand">
-      <Glyph>{">_"}</Glyph>
-      tokenflex<span>.</span>codes
-    </b>
-  );
-}
 function Sponsor() {
   return (
     <aside className="sponsor" aria-label="Sponsor">
@@ -184,8 +179,8 @@ function QuickConnect({ id, busy, onFolder, onScan }) {
       getSelection().selectAllChildren(code.current);
     }
   }
-  return (
-    <div className="quick">
+  const steps = (
+    <>
       {picker}
       <code ref={code} aria-label="Connect command">
         {connectCommand(chosen)}
@@ -238,6 +233,21 @@ function QuickConnect({ id, busy, onFolder, onScan }) {
           e.target.value = "";
         }}
       />
+    </>
+  );
+  return (
+    <div className="quick">
+      {phone ? (
+        <>
+          <SendToLaptop year={year} command={connectCommand(chosen)} />
+          <details className="agentPrompt">
+            <summary>Show the command</summary>
+            {steps}
+          </details>
+        </>
+      ) : (
+        steps
+      )}
     </div>
   );
 }
@@ -542,44 +552,18 @@ function Connect({ year, data, save, remove, close, quick }) {
     </Modal>
   );
 }
-function Background({ scene, color, live = false, thumb = false }) {
-  if (artworks[scene])
-    return (
-      <Artifact
-        key={scene}
-        scene={scene}
-        color={color}
-        live={live}
-        thumb={thumb}
-      />
-    );
-  return scene === "original" ? (
-    <Scene color={color} />
-  ) : (
-    <img
-      className="landscape"
-      src={"/scenes/" + (thumb ? "thumb/" : "") + scene + ".webp"}
-      alt=""
-    />
-  );
+function savedDesign() {
+  try {
+    const design = JSON.parse(localStorage.design || "{}");
+    return scenes[design.scene] && sizes[design.size] ? design : {};
+  } catch {
+    return {};
+  }
 }
-function Panorama({ scene, color, live = false }) {
-  return (
-    <div
-      className="panorama"
-      aria-hidden="true"
-      style={{ "--tint": tints[scene] || color }}
-    >
-      <Background scene={scene} color={color} live={live} />
-    </div>
-  );
-}
-function Editor({ auto, mode, s, config, update, close, filter }) {
-  const ref = useRef(),
-    box = useRef();
-  const [busy, setBusy] = useState(false),
-    [error, fail] = useState("");
-  const { name, color, match, visible, scene, range } = config;
+const exampleCaption = "Example: yours goes here";
+function Editor({ mode, s, config, update, close, filter, addUsage }) {
+  const card = useRef();
+  const { name, color, match, visible, scene, range, size } = config;
   const timed = s.timeBands.some(Boolean);
   const showTiming = timed && config.timing;
   const ideas = [
@@ -607,97 +591,36 @@ function Editor({ auto, mode, s, config, update, close, filter }) {
       : []),
   ];
 
-  useEffect(() => {
-    if (auto) download(false);
-  }, []);
   const show = (k) => visible.includes(k);
-  useEffect(() => {
-    const resize = () => {
-      if (box.current)
-        box.current.style.setProperty("--zoom", box.current.clientWidth / 540);
-    };
-    const obs = new ResizeObserver(resize);
-    obs.observe(box.current);
-    resize();
-    return () => obs.disconnect();
-  }, []);
-  async function download(share) {
-    setBusy(true);
-    fail("");
-    try {
-      await document.fonts.ready;
-      await Promise.all(
-        [...ref.current.querySelectorAll("img")].map((img) => img.decode()),
-      );
-      const { toBlob } = await import("html-to-image");
-      const blob = await toBlob(ref.current, {
-        pixelRatio: 2,
-        style: { transform: "none" },
-      });
-      if (!blob) throw Error();
-      const file = new File([blob], "ai-wrapped-" + s.year + ".png", {
-        type: "image/png",
-      });
-      if (share && navigator.canShare?.({ files: [file] }))
-        await navigator.share({ files: [file] });
-      else {
-        const a = document.createElement("a");
-        a.download = file.name;
-        a.href = URL.createObjectURL(blob);
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-        if (auto) close();
-      }
-    } catch (e) {
-      if (e.name !== "AbortError") fail("Export failed. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <Modal close={close}>
       <div className="editor">
-        <div className="preview" ref={box}>
-          <article ref={ref} style={{ "--accent": color }}>
-            <div className="row">
-              <Brand />
-              {s.year}
-            </div>
-            <Panorama scene={scene} color={color} />
-            <Title />
-            <div className="caption">
-              {name || "My year in AI"}
-              {filter && " · " + sources[filter][0]}
-            </div>
-            {metrics.some(show) && <Metrics s={s} show={show} />}
-            {show("Activity") && <Activity s={s} range={range} />}
-            {show("Monthly usage") &&
-              (showTiming ? (
-                <TimeOfDay s={s} />
-              ) : (
-                <Monthly s={s} mode={mode} config={config} />
-              ))}
-            {show("Providers") && (
-              <div className="mini">
-                {s.breakdown.slice(0, 6).map(({ id, total }) => (
-                  <span key={id}>
-                    <Logo id={id} />
-                    {sources[id][0]}{" "}
-                    {Math.round((100 * total) / (s.tokens || 1))}%
-                  </span>
-                ))}
-                {s.breakdown.length > 6 && (
-                  <span>+{s.breakdown.length - 6} more</span>
-                )}
-              </div>
-            )}
-            {show("Top 3 models") && <Models s={s} />}
-            <footer className="cardDomain">tokenflex.codes</footer>
-          </article>
+        <div className="preview">
+          <Card
+            {...{ s, mode, filter, size, cardRef: card }}
+            config={
+              addUsage ? { ...config, name: name || exampleCaption } : config
+            }
+          />
         </div>
         <div className="options">
-          <h3>Customize card</h3>
-          <p>1080 × 1920 · PNG</p>
+          <h3>Your card</h3>
+          <div className="sizes" role="group" aria-label="Card size">
+            {Object.entries(sizes).map(([id, option]) => (
+              <button
+                key={id}
+                aria-pressed={size === id}
+                onClick={() => update({ ...config, size: id })}
+              >
+                <i
+                  style={{ aspectRatio: option.width + "/" + option.height }}
+                />
+                <b>{option.title}</b>
+                <small>{option.hint}</small>
+              </button>
+            ))}
+          </div>
+          <p>{pixels(sizes[size])} · PNG</p>
           <div className="subhead">
             Background <span>{scenes[scene]}</span>
           </div>
@@ -817,21 +740,27 @@ function Editor({ auto, mode, s, config, update, close, filter }) {
               </label>
             ))}
           </div>
-          <button
-            className="primary"
-            disabled={busy}
-            onClick={() => download(false)}
-          >
-            <Glyph>{"↓"}</Glyph>
-            {busy ? "Preparing…" : "Download PNG"}
-          </button>
-          {navigator.share && (
-            <button disabled={busy} onClick={() => download(true)}>
-              <Glyph>{"↗"}</Glyph>
-              Share
-            </button>
+          {addUsage ? (
+            <div className="shareActions">
+              <button className="primary addUsage" onClick={addUsage}>
+                <Glyph>{"↗"}</Glyph>
+                Add your usage
+              </button>
+              <p>These numbers are an example. Add yours to share the card.</p>
+            </div>
+          ) : (
+            <ShareActions
+              card={card}
+              design={
+                size +
+                JSON.stringify([{ ...config, size: undefined }, mode, filter])
+              }
+              s={s}
+              visible={visible}
+              size={size}
+              setSize={(size) => update({ ...config, size })}
+            />
           )}
-          {error && <p role="alert">{error}</p>}
         </div>
       </div>
     </Modal>
@@ -860,9 +789,13 @@ function StartOptions({ year, empty, connect, quick }) {
     <section className="startOptions" aria-label="Create your AI Wrapped">
       <div className="panel startPath">
         <h2>
-          <Glyph>{">_"}</Glyph>Connect everything at once
+          <Glyph>{">_"}</Glyph>
+          {fileOnly && phone
+            ? "Make yours on your computer"
+            : "Connect everything at once"}
         </h2>
         <p>
+          {fileOnly && phone && "Your usage history lives where you code. "}
           Finds Claude Code, Codex, Gemini CLI and OpenCode on your computer
           {fileOnly && ", then opens your Wrapped here"}. No sign-in, and your
           chats are never uploaded.
@@ -870,7 +803,7 @@ function StartOptions({ year, empty, connect, quick }) {
         <QuickConnect {...quick} />
         {quick.notice && <p role="status">{quick.notice}</p>}
         {quick.error && <p role="alert">{quick.error}</p>}
-        <details className="agentPrompt">
+        <details className="agentPrompt" hidden={fileOnly && phone}>
           <summary>Or ask your coding agent for a PNG</summary>
           <textarea
             readOnly
@@ -926,9 +859,14 @@ function App() {
   const [paused, setPaused] = useState(false);
   function cycleScene(step) {
     const ids = Object.keys(scenes);
+    const next = (ids.indexOf(config.scene) + step + ids.length) % ids.length;
+    // The card accent follows the scene. Line art has no colors, so it takes turns.
+    const palette = Object.keys(colors);
     update({
       ...config,
-      scene: ids[(ids.indexOf(config.scene) + step + ids.length) % ids.length],
+      scene: ids[next],
+      match: true,
+      color: palette[next % palette.length],
     });
   }
   const [filter, setFilter] = useState(""),
@@ -936,21 +874,36 @@ function App() {
   const [saved, setSaved] = useState(() =>
     JSON.parse(localStorage.wrapped || "{}"),
   );
-  const [settings, update] = useState({
+  const [settings, update] = useState(() => ({
     name: "",
     scene: "aurora-fjord",
     range: [0, 11],
     chartRange: [0, 11],
     chartType: "Line",
     color: Object.keys(colors)[0],
-    match: false,
+    match: true,
     visible: fields,
-  });
+    size: "post",
+    ...savedDesign(),
+  }));
+  // The connector opens a new tab, which should show the same design.
+  useEffect(() => {
+    localStorage.design = JSON.stringify(settings);
+  }, [settings]);
   // Line-art wallpapers have no color of their own and keep the last one.
   const config = {
     ...settings,
     color: (settings.match && tints[settings.scene]) || settings.color,
   };
+  // Fetch the neighboring wallpapers early, so picture and accent change together.
+  useEffect(() => {
+    const ids = Object.keys(scenes);
+    const at = ids.indexOf(config.scene);
+    for (const step of [1, 2, -1]) {
+      const id = ids[(at + step + ids.length) % ids.length];
+      if (tints[id]) new Image().src = "/scenes/" + id + ".webp";
+    }
+  }, [config.scene]);
   const data = saved[year];
   const empty = !data || !Object.keys(data).length;
   const s = useMemo(
@@ -967,6 +920,13 @@ function App() {
           ),
     [filter, data, empty],
   );
+  const example = useMemo(() => analyze(sampleUsage(), year), []);
+  const [narrow, setNarrow] = useState(small.matches);
+  useEffect(() => {
+    const change = () => setNarrow(small.matches);
+    small.addEventListener("change", change);
+    return () => small.removeEventListener("change", change);
+  }, []);
   function store(entries) {
     const next = { ...saved, [year]: entries };
     if (!Object.keys(entries).length) delete next[year];
@@ -1081,9 +1041,21 @@ function App() {
       ),
     );
   const edit = () => open("edit");
+  // From the example card to the ways of filling it with real numbers.
+  const addUsage = () => {
+    open("");
+    setTimeout(() =>
+      document.querySelector(".startOptions").scrollIntoView({
+        block: "center",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      }),
+    );
+  };
   return (
     <>
-      <header style={{ "--accent": config.color }}>
+      <header>
         <div className="wrap row">
           <Brand />
           <span className="status">
@@ -1103,14 +1075,33 @@ function App() {
           </a>
         </div>
       </header>
-      <main className="wrap" style={{ "--accent": config.color }}>
+      <main className="wrap">
         <div className="hero">
-          <div className="gallery">
-            <Panorama
-              live={!modal && !paused}
-              scene={config.scene}
-              color={config.color}
-            />
+          <div className="gallery" style={{ "--accent": config.color }}>
+            <div
+              className="heroCard"
+              onClick={edit}
+              role="img"
+              aria-label={
+                s ? "Your AI Wrapped card" : "Example AI Wrapped card"
+              }
+            >
+              <div inert>
+                <Card
+                  s={s ?? example}
+                  config={
+                    s
+                      ? config
+                      : { ...config, name: config.name || exampleCaption }
+                  }
+                  mode={mode}
+                  filter={s && filter}
+                  size={narrow ? "post" : "wide"}
+                  live={!modal && !paused}
+                />
+              </div>
+            </div>
+            {!s && <span className="exampleTag">Example</span>}
             <div className="sceneNav">
               <button
                 aria-label="Previous scene"
@@ -1141,6 +1132,10 @@ function App() {
           <p>
             Your year in AI, visualized.<span>█</span>
           </p>
+          <button className="primary customize" onClick={edit}>
+            <Glyph>{"≡"}</Glyph>
+            Customize your card
+          </button>
         </div>
         <StartOptions
           year={year}
@@ -1169,13 +1164,13 @@ function App() {
                   ))}
                 </select>
               </label>
-              <button onClick={edit}>
+              <button className="primary" onClick={edit}>
                 <Glyph>{"≡"}</Glyph>
                 Customize
               </button>
-              <button className="primary" onClick={() => open("export")}>
-                <Glyph>{"↓"}</Glyph>
-                Export card
+              <button onClick={edit}>
+                <Glyph>{"↗"}</Glyph>
+                Share card
               </button>
             </div>
             <Metrics s={s} />
@@ -1223,16 +1218,15 @@ function App() {
           }}
         />
       )}
-      {(modal === "edit" || modal === "export") && (
+      {modal === "edit" && (
         <Editor
-          auto={modal === "export"}
           mode={mode}
           {...{
-            s,
+            s: s ?? example,
             config,
             update,
-            filter,
-
+            filter: s && filter,
+            addUsage: !s && addUsage,
             close: () => open(""),
           }}
         />

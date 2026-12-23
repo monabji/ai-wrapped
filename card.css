@@ -1,0 +1,604 @@
+/* The shared card. It must look the same in the page, in the editor and on a phone,
+   so page breakpoints are undone here. */
+.cardFrame {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+}
+.cardIntro,
+.cardCharts {
+  display: contents;
+}
+.cardFrame article {
+  position: absolute;
+  top: 0;
+  left: 0;
+  text-align: left;
+  font-size: 14px;
+}
+.cardFrame article .panorama {
+  margin: 0;
+  width: 100%;
+  aspect-ratio: auto;
+  border: 1px dashed #413c37;
+}
+.cardFrame article .panorama :is(img, canvas) {
+  position: static;
+}
+.cardFrame .brand {
+  font-size: 21px;
+}
+.cardFrame .brand .glyph {
+  margin-right: 11px;
+}
+.cardFrame .panel h2 {
+  font-size: 14px;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.cardFrame .activity .legend {
+  font-size: 11px;
+  gap: 4px;
+}
+.cardFrame .legend i {
+  width: 11px;
+  height: 11px;
+}
+.cardFrame .plot {
+  font-size: 11px;
+  margin-left: 42px;
+}
+.cardFrame .line span {
+  transform: translate(-45px, -9px);
+}
+.cardFrame .months {
+  font-size: 10px;
+}
+.cardFrame .columns span {
+  font-size: inherit;
+}
+.cardFrame .metrics label {
+  margin-bottom: 8px;
+}
+.cardFrame .metrics > div + div {
+  border-left: 1px dashed var(--border);
+}
+.cardFrame .metrics > div {
+  padding-left: 14px;
+}
+.cardFrame .metrics > div:first-child {
+  padding-left: 0;
+}
+
+/* 4:5 and 16:9: the art fills the background behind the title. */
+.cardFrame article:is(.post, .wide) {
+  background: #0f0f10;
+  justify-content: flex-start;
+}
+.cardFrame article:is(.post, .wide) .panorama {
+  position: absolute;
+  z-index: 0;
+  border: 0;
+  min-height: 0;
+}
+.cardFrame article:is(.post, .wide) .panorama:after {
+  display: block;
+  opacity: 1;
+  inset: 0;
+  z-index: 1;
+  mask-image: none;
+}
+.cardFrame article:is(.post, .wide) .panel {
+  background: #121213e8;
+}
+.cardFrame article:is(.post, .wide) .row {
+  font-weight: 500;
+  text-shadow: 0 0 10px #000;
+}
+
+.cardFrame article:is(.post, .wide) .caption {
+  font-weight: 500;
+  text-shadow:
+    0 0 4px #0f0f10,
+    0 0 4px #0f0f10,
+    0 0 12px #0f0f10;
+}
+
+.cardFrame article.post {
+  padding: 20px 22px;
+  gap: 10px;
+}
+.cardFrame article.post .panorama {
+  inset: 0 0 auto;
+  height: 300px;
+}
+.cardFrame article.post .panorama:after {
+  background: linear-gradient(
+    #0f0f1099,
+    #0f0f1000 26%,
+    #0f0f1040 52%,
+    #0f0f10 100%
+  );
+}
+.cardFrame article.post .title {
+  margin-top: auto;
+  width: 340px;
+}
+.cardFrame article.post .metrics {
+  padding: 13px 14px;
+}
+.cardFrame article.post .rank {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  margin-top: 11px;
+}
+/* The bar already shows the share. */
+.cardFrame article.post .rank > small:last-of-type {
+  display: none;
+}
+/* Half as wide, so every other month is named. */
+.cardFrame
+  article.post
+  .columns:has(> div:nth-child(8))
+  > div:nth-child(even)
+  span {
+  display: none;
+}
+.cardFrame article.post .cardCharts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.cardFrame article.post .activity {
+  grid-column: 1/-1;
+}
+
+.cardFrame article.wide {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  gap: 20px;
+  padding: 20px;
+}
+.cardFrame article.wide .cardIntro {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.cardFrame article.wide .cardCharts {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+}
+.cardFrame article.wide .title {
+  margin-top: auto;
+}
+.cardFrame article.wide .metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 0;
+  padding: 14px;
+}
+.cardFrame article.wide .metrics > div:nth-child(3) {
+  border: 0;
+  padding-left: 0;
+}
+.cardFrame article.wide .cardCharts .panel {
+  padding: 10px 13px;
+}
+.cardFrame article.wide .panel h2 {
+  margin-bottom: 5px;
+}
+.cardFrame article.wide .periodStats {
+  display: none;
+}
+.cardFrame article.wide .period:is(.brief, .medium) .calendar {
+  flex: 0 1 calc(var(--weeks) * 9px);
+}
+.cardFrame article.wide .period.long .calendar {
+  flex: 0 1 calc(var(--weeks) * 10px);
+}
+.cardFrame article.wide .plot {
+  height: 50px;
+  margin-top: 13px;
+  margin-bottom: 19px;
+}
+.cardFrame article.wide .rank {
+  margin-top: 4px;
+}
+.cardFrame article.wide .mini {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.cardFrame article:is(.post, .wide) .cardDomain {
+  display: none;
+}
+
+/* Half-width charts. */
+.cardFrame article:is(.post, .wide) .bars h2 small:last-child {
+  display: none;
+}
+.cardFrame article.post .plot {
+  margin-bottom: 20px;
+  margin-top: 16px;
+  height: 76px;
+}
+.cardFrame article.post .cardCharts > .bars:nth-last-child(1),
+.cardFrame article.post .cardCharts > .models:first-child {
+  grid-column: 1/-1;
+}
+.cardFrame article.post .mini {
+  order: 3;
+  grid-column: 1/-1;
+  justify-content: center;
+}
+
+.heroCard {
+  box-shadow: 0 0 0 1px #413c37;
+}
+.exampleTag {
+  position: absolute;
+  top: -12px;
+  right: 14px;
+  padding: 4px 10px;
+  background: var(--accent);
+  color: #160f0c;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+@media (min-width: 721px) {
+  .hero {
+    height: auto;
+    min-height: calc(min(1140px, 91vw) * 0.47 * 0.5625 + 60px);
+  }
+  .gallery {
+    top: 0;
+    bottom: 0;
+    height: fit-content;
+    margin-block: auto;
+  }
+  .sceneNav {
+    bottom: -13px;
+  }
+}
+@media (max-width: 720px) {
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    height: auto;
+    margin: 18px 0 34px;
+  }
+  .hero .gallery {
+    order: 1;
+    top: 0;
+    margin: 24px 0 0;
+  }
+}
+
+/* Centered without a transform, which left hairlines at fractional positions. */
+.sceneNav {
+  left: 0;
+  right: 0;
+  width: max-content;
+  margin: auto;
+  transform: none;
+  background: #0f0f10;
+}
+.sceneNav button {
+  background: none;
+}
+
+/* Editor */
+.close {
+  z-index: 4;
+}
+.preview {
+  width: min(470px, 46vw);
+  aspect-ratio: auto;
+  overflow: visible;
+  box-shadow: none;
+  border-radius: 0;
+  display: grid;
+  place-items: center;
+}
+.preview .cardFrame {
+  box-shadow: 0 0 0 1px #333;
+}
+.preview .cardFrame.post {
+  width: min(100%, 66vh);
+}
+.preview .cardFrame.story {
+  width: min(100%, 46vh);
+}
+.options {
+  width: 330px;
+}
+.sizes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+.sizes button {
+  display: grid;
+  grid-template-rows: 30px auto auto;
+  justify-items: center;
+  align-items: center;
+  gap: 2px;
+  height: auto;
+  padding: 10px 4px 8px;
+  background: transparent;
+  border: 1px dashed var(--border);
+}
+.sizes i {
+  height: 24px;
+  border-radius: 0;
+  background: none;
+  border: 1px solid #858178;
+}
+.sizes button:nth-child(2) i {
+  height: 18px;
+}
+.sizes b {
+  font-weight: 500;
+}
+.sizes small {
+  font-size: 10px;
+}
+.sizes button[aria-pressed="true"] {
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.sizes button[aria-pressed="true"] i {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.shareActions {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px 0;
+  background: var(--panel);
+  border-top: 1px dashed var(--border);
+}
+.shareActions button {
+  padding: 0 8px;
+  gap: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.shareActions .primary {
+  margin: 0;
+}
+.shareActions svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.shareActions p {
+  grid-column: 1/-1;
+  min-height: 20px;
+  margin: 0;
+  font-size: 12px;
+}
+.shareActions a {
+  color: var(--accent);
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .editor {
+    align-items: stretch;
+    padding-top: 20px;
+  }
+  .preview,
+  .options {
+    width: min(82vw, 420px);
+  }
+}
+
+/* Phones */
+.sendToLaptop {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.sendToLaptop > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.startPath .sendToLaptop :is(button, .button) {
+  width: 100%;
+  height: 44px;
+  font-size: 13px;
+}
+.startPath .sendToLaptop .primary {
+  height: 50px;
+  font-size: 15px;
+}
+a.button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  background: #19191b;
+  border: 1px solid #373739;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 500;
+}
+.quick details .autoSources {
+  margin-top: 14px;
+}
+
+/* Every scene is 2:1. The frames keep that shape so the whole picture shows. */
+.cardFrame article .panorama :is(img, canvas) {
+  object-position: center;
+}
+.cardFrame article .panorama canvas {
+  object-fit: contain;
+}
+.cardFrame article.post .panorama {
+  height: 270px;
+}
+.cardFrame article.post .panorama:after {
+  background:
+    linear-gradient(#0f0f1080, #0f0f1000 20%),
+    linear-gradient(#0f0f1000 82%, #0f0f10);
+}
+.cardFrame article.post .title {
+  width: 262px;
+}
+.cardFrame article.post .metrics {
+  padding: 9px 14px;
+}
+.cardFrame article.post .metrics label {
+  margin-bottom: 3px;
+}
+.cardFrame article.post .cardCharts .panel {
+  padding: 10px 12px;
+}
+.cardFrame article.post .period .periodStats {
+  display: none;
+}
+.cardFrame article.post .plot {
+  height: 66px;
+  margin-top: 12px;
+}
+.cardFrame article.post .rank {
+  margin-top: 8px;
+}
+
+/* Runs off the left edge and fades out on the other sides, below the logo. */
+.cardFrame article.wide .panorama {
+  inset: 38px auto auto 0;
+  width: 370px;
+  height: 185px;
+}
+.cardFrame article.wide .panorama:after {
+  background:
+    linear-gradient(#0f0f10, #0f0f1000 16%),
+    linear-gradient(#0f0f1000 84%, #0f0f10),
+    linear-gradient(90deg, #0f0f1000 86%, #0f0f10);
+}
+.cardFrame article.wide .metrics {
+  padding: 10px 14px;
+  gap: 9px 0;
+}
+/* Fewer weeks draw a taller calendar, so the chart below gives up the room. */
+.cardFrame article.wide .period.long .calendar {
+  flex-basis: calc(var(--weeks) * 9px);
+}
+.cardFrame article.wide .period:is(.brief, .medium) .calendar {
+  flex-basis: calc(var(--weeks) * 8.4px);
+}
+.cardFrame
+  article.wide
+  .activity:has(.period:is(.brief, .medium))
+  ~ .bars
+  .plot {
+  height: 40px;
+}
+.cardFrame article.wide .metrics label {
+  margin-bottom: 5px;
+}
+
+/* Edge to edge like the post card, fading into the numbers below. */
+.cardFrame article.story {
+  background: #0f0f10;
+  justify-content: flex-start;
+}
+.cardFrame article.story .row {
+  font-weight: 500;
+  text-shadow: 0 0 10px #000;
+}
+.cardFrame article.story .panorama {
+  position: absolute;
+  z-index: 0;
+  inset: 0 0 auto;
+  height: 270px;
+  min-height: 0;
+  border: 0;
+}
+.cardFrame article.story .panorama:after {
+  display: block;
+  opacity: 1;
+  inset: 0;
+  z-index: 1;
+  mask-image: none;
+  background:
+    linear-gradient(#0f0f1080, #0f0f1000 20%),
+    linear-gradient(#0f0f1000 82%, #0f0f10);
+}
+.cardFrame article.story .title {
+  width: 100%;
+  margin-top: auto;
+}
+.cardFrame article.story .metrics {
+  padding: 10px 14px;
+}
+.cardFrame article.story .metrics label {
+  margin-bottom: 4px;
+}
+.cardFrame article.story .cardCharts .panel {
+  padding: 9px 12px;
+}
+.cardFrame article.story .plot {
+  margin-top: 12px;
+  margin-bottom: 20px;
+}
+.cardFrame article.story .mini {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.swatches button {
+  height: auto;
+  aspect-ratio: 2;
+}
+.cardFrame article.story {
+  gap: 7px;
+}
+.cardFrame article.story .bars .plot {
+  height: 68px;
+}
+.cardFrame article.story .period:not(.yearly) .calendar {
+  flex: 0 1 calc(var(--weeks) * 9.5px);
+}
+
+/* The main action: design the card. */
+.hero .customize {
+  align-self: flex-start;
+  height: 54px;
+  margin-top: 24px;
+  padding: 0 26px;
+  gap: 12px;
+  font-size: 17px;
+}
+.heroCard {
+  cursor: pointer;
+}
+.heroCard:hover {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.shareActions .addUsage,
+.shareActions .addUsage + p {
+  grid-column: 1/-1;
+}
+@media (max-width: 720px) {
+  .hero .customize {
+    order: 2;
+    width: 100%;
+    margin-top: 30px;
+  }
+}

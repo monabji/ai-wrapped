@@ -10,20 +10,31 @@ import { importFiles } from "./imports.js";
 import { analyze, sources, wrappedYear as year } from "./stats.js";
 import { scenes } from "./scenes.js";
 
+const sizes = {
+  story: [1080, 1920],
+  post: [1080, 1350],
+  wide: [1600, 900],
+};
+
 async function run() {
   const { values: args } = parseArgs({
     options: Object.fromEntries(
-      ["year", "provider", "cursor", "file", "scene", "output"].map((k) => [
-        k,
-        // --file and --cursor repeat, one export per account.
-        { type: "string", multiple: k === "file" || k === "cursor" },
-      ]),
+      ["year", "provider", "cursor", "file", "scene", "size", "output"].map(
+        (k) => [
+          k,
+          // --file and --cursor repeat, one export per account.
+          { type: "string", multiple: k === "file" || k === "cursor" },
+        ],
+      ),
     ),
   });
   if (args.year !== undefined && Number(args.year) !== year)
     throw Error("AI Wrapped only supports 2026.");
   if (args.scene && !Object.hasOwn(scenes, args.scene))
     throw Error("Choose a scene: " + Object.keys(scenes).join(", "));
+  const size = args.size ?? "story";
+  if (!Object.hasOwn(sizes, size))
+    throw Error("Choose a size: " + Object.keys(sizes).join(", "));
   const ids = ["codex", "claude", "opencode", "gemini"];
   if (
     args.provider &&
@@ -112,6 +123,10 @@ async function run() {
       .getByText("Your data", { exact: true })
       .waitFor({ timeout: 5000 });
     await page.getByText("Customize", { exact: true }).click();
+    await page
+      .getByRole("group", { name: "Card size" })
+      .getByRole("button", { name: new RegExp("^" + size, "i") })
+      .click();
     if (args.scene)
       await page
         .getByRole("button", { name: scenes[args.scene], exact: true })
@@ -123,8 +138,8 @@ async function run() {
     const png = await readFile(await download.path());
     if (
       png.toString("ascii", 1, 4) !== "PNG" ||
-      png.readUInt32BE(16) !== 1080 ||
-      png.readUInt32BE(20) !== 1920
+      png.readUInt32BE(16) !== sizes[size][0] ||
+      png.readUInt32BE(20) !== sizes[size][1]
     )
       throw Error("PNG export verification failed");
     await writeFile(out, png, { flag: "wx" });

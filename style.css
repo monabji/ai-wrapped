@@ -1032,16 +1032,16 @@ article .panel {
     grid-template-columns: 1fr;
   }
 
-  main .grid {
+  main > :not(.hero) .grid {
     gap: 1px;
   }
-  main .short .grid {
+  main > :not(.hero) .short .grid {
     gap: 2px;
   }
-  main .columns span {
+  main > :not(.hero) .columns span {
     font-size: 9px;
   }
-  main .point {
+  main > :not(.hero) .point {
     width: 6px;
     height: 6px;
   }
@@ -1114,7 +1114,7 @@ article .panorama:before,
 article .panorama:after {
   inset: -15px -24px;
 }
-article > :not(.panorama) {
+article :is(.cardIntro, .cardCharts) > :not(.panorama) {
   flex: none;
   position: relative;
   z-index: 1;
@@ -1208,10 +1208,10 @@ article .models .rank {
   margin-left: 5px;
   font-weight: 500;
 }
-main .brief {
+main > :not(.hero) .brief {
   flex-direction: row;
 }
-main .brief .periodStats {
+main > :not(.hero) .brief .periodStats {
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-content: center;
@@ -1220,19 +1220,19 @@ main .brief .periodStats {
   border-top: 0;
   border-left: 1px solid var(--border);
 }
-main .brief .periodStats b {
+main > :not(.hero) .brief .periodStats b {
   display: block;
   font-size: 21px;
   margin: 5px 0 0;
 }
-main .long .calendar {
+main > :not(.hero) .long .calendar {
   flex: var(--weeks) 0 0;
 }
-main .long .weekday {
+main > :not(.hero) .long .weekday {
   flex: 10 0 200px;
 }
-main .medium .calendar,
-main .brief .calendar {
+main > :not(.hero) .medium .calendar,
+main > :not(.hero) .brief .calendar {
   flex: 1 1 calc(var(--weeks) * 26px + 33px);
 }
 article .period {
@@ -1347,29 +1347,29 @@ article .grid i {
   .leaders > div {
     grid-template-columns: repeat(4, 1fr);
   }
-  main .brief .periodStats {
+  main > :not(.hero) .brief .periodStats {
     padding: 0 0 0 16px;
     gap: 18px;
   }
-  main .long .weekday {
+  main > :not(.hero) .long .weekday {
     display: none;
   }
-  main .period.long .calendar {
+  main > :not(.hero) .period.long .calendar {
     max-width: none;
   }
 }
 @media (max-width: 800px) {
-  main .brief {
+  main > :not(.hero) .brief {
     flex-direction: column;
   }
-  main .brief .periodStats {
+  main > :not(.hero) .brief .periodStats {
     display: flex;
     border: 0;
     border-top: 1px solid var(--border);
     padding: 12px 0 0;
     gap: 8px;
   }
-  main .brief .periodStats b {
+  main > :not(.hero) .brief .periodStats b {
     font-size: 14px;
   }
 }
@@ -1395,40 +1395,40 @@ article .grid i {
   .hero .panorama :is(img, canvas) {
     position: absolute;
   }
-  main .activityCharts {
+  main > :not(.hero) .activityCharts {
     gap: 10px;
   }
-  main .medium .weekday {
+  main > :not(.hero) .medium .weekday {
     display: none;
   }
-  main .period:not(.brief) .calendar {
+  main > :not(.hero) .period:not(.brief) .calendar {
     max-width: none;
   }
-  main .brief .calendar {
+  main > :not(.hero) .brief .calendar {
     max-width: calc(var(--weeks) * 20px);
     flex: 1 1 auto;
   }
-  main .weekday {
+  main > :not(.hero) .weekday {
     padding-left: 9px;
     font-size: 9px;
     grid-template-rows: 19px repeat(7, 1fr);
     flex: 1 0 116px;
   }
-  main .weekday small {
+  main > :not(.hero) .weekday small {
     font-size: 9px;
   }
-  main .weekday > div {
+  main > :not(.hero) .weekday > div {
     grid-template-columns: 16px 1fr 33px;
     gap: 3px;
   }
-  main .weekday > div div {
+  main > :not(.hero) .weekday > div div {
     height: 4px;
   }
-  main .periodStats {
+  main > :not(.hero) .periodStats {
     font-size: 10px;
     gap: 4px;
   }
-  main .periodStats b {
+  main > :not(.hero) .periodStats b {
     display: block;
     margin: 4px 0 0;
     font-size: 14px;
@@ -1468,7 +1468,7 @@ article .timing small {
   opacity: 0.23;
 }
 @media (max-width: 460px) {
-  main .period.yearly .periodStats {
+  main > :not(.hero) .period.yearly .periodStats {
     font-size: 9px;
     letter-spacing: -0.35px;
   }
