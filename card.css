@@ -585,10 +585,10 @@ a.button {
   gap: 12px;
   font-size: 17px;
 }
-.heroCard {
+.heroCard.editable {
   cursor: pointer;
 }
-.heroCard:hover {
+.heroCard.editable:hover {
   box-shadow: 0 0 0 1px var(--accent);
 }
 .shareActions .addUsage,

@@ -1079,8 +1079,8 @@ function App() {
         <div className="hero">
           <div className="gallery" style={{ "--accent": config.color }}>
             <div
-              className="heroCard"
-              onClick={edit}
+              className={s ? "heroCard editable" : "heroCard"}
+              onClick={s ? edit : undefined}
               role="img"
               aria-label={
                 s ? "Your AI Wrapped card" : "Example AI Wrapped card"
