@@ -23,6 +23,9 @@ try {
   );
   assert.equal(await p.getByText("Export card").count(), 0);
   assert.match(await p.getByLabel("Agent prompt").inputValue(), /2026/);
+  // The default is a still scene; move to an animated one.
+  while ((await p.locator(".sceneNav span").innerText()) !== "Planet")
+    await p.getByRole("button", { name: "Next scene" }).click();
   const art = p.locator(".gallery canvas");
   const frame = () => art.evaluate((canvas) => canvas.toDataURL());
   await p.getByRole("button", { name: "Pause animation" }).click();
@@ -101,7 +104,7 @@ try {
   await square(grid);
   await p.getByLabel("End month", { exact: true }).selectOption("11");
   await p.getByText("Customize", { exact: true }).click({ timeout: 3000 });
-  assert.equal(await p.locator("article footer").innerText(), "tokenflex.top");
+  assert.equal(await p.locator("article footer").innerText(), "tokenflex.codes");
   await p
     .locator(".options")
     .getByLabel("Start month", { exact: true })

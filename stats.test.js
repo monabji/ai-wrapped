@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyze } from "./stats.js";
+import { analyze, newAccountKey } from "./stats.js";
 test("combines providers, counting shared dates only once across leap day", () => {
   const row = (date) => ({
     date: "2024-" + date,
@@ -88,4 +88,16 @@ test("combines timed and untimed usage without filling missing hours", () => {
   assert.deepEqual(s.leaders[2], { model: "B", share: 60 });
   assert.equal(s.leaders[1], null);
   assert.equal(s.topTen, null);
+});
+
+test("adds up several accounts of one provider", () => {
+  const rows = (tokens) => [
+    { date: "2026-02-01", tokens, requests: 1, model: "model" },
+  ];
+  const data = { cursor: rows(10), "cursor#2": rows(30) };
+  const s = analyze(data, 2026);
+  assert.deepEqual(s.breakdown, [{ id: "cursor", total: 40 }]);
+  assert.equal(s.tokens, 40);
+  assert.equal(newAccountKey(data, "cursor"), "cursor#3");
+  assert.equal(newAccountKey({}, "cursor"), "cursor");
 });

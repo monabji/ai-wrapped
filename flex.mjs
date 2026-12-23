@@ -15,7 +15,8 @@ async function run() {
     options: Object.fromEntries(
       ["year", "provider", "cursor", "file", "scene", "output"].map((k) => [
         k,
-        { type: "string" },
+        // --file and --cursor repeat, one export per account.
+        { type: "string", multiple: k === "file" || k === "cursor" },
       ]),
     ),
   });
@@ -41,6 +42,11 @@ async function run() {
   if (!out.endsWith(".png") || existsSync(out))
     throw Error("Choose a new PNG path with --output");
   const data = {};
+  const exports = (paths) =>
+    paths.map((path) => ({
+      name: basename(path),
+      text: () => readFile(path, "utf8"),
+    }));
   for (const id of ids) {
     if (args.file || (args.provider && args.provider !== id)) continue;
     try {
@@ -57,26 +63,13 @@ async function run() {
     }
   }
   if (args.cursor && (!args.provider || args.provider === "cursor")) {
-    data.cursor = await importFiles(
-      [
-        {
-          name: basename(args.cursor),
-          text: () => readFile(args.cursor, "utf8"),
-        },
-      ],
-      "cursor",
-      year,
-    );
+    data.cursor = await importFiles(exports(args.cursor), "cursor", year);
   }
   if (args.file) {
     const id = ids.includes(args.provider)
       ? args.provider + "-local"
       : args.provider || "other";
-    data[id] = await importFiles(
-      [{ name: basename(args.file), text: () => readFile(args.file, "utf8") }],
-      id,
-      year,
-    );
+    data[id] = await importFiles(exports(args.file), id, year);
   }
   const stats = analyze(data, year);
   if (!stats.active) throw Error("No 2026 usage found.");
@@ -100,7 +93,7 @@ async function run() {
     // Serve bundled files from memory-intercepted routes. No listening port or live website.
     await page.route("**/*", (route) => {
       const u = new URL(route.request().url());
-      if (u.origin !== "https://tokenflex.top") return route.abort();
+      if (u.origin !== "https://tokenflex.codes") return route.abort();
       const path = resolve(
         root,
         "." + (u.pathname === "/" ? "/index.html" : u.pathname),
@@ -113,7 +106,7 @@ async function run() {
         (localStorage.wrapped = JSON.stringify({ [year]: data })),
       { data, year },
     );
-    await page.goto("https://tokenflex.top/");
+    await page.goto("https://tokenflex.codes/");
 
     await page
       .getByText("Your data", { exact: true })

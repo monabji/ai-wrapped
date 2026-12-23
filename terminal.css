@@ -550,9 +550,6 @@ button:focus-visible {
   gap: 16px;
   flex-wrap: wrap;
 }
-.startAction {
-  margin-top: auto;
-}
 .startAction button {
   height: 36px;
 }
@@ -680,4 +677,140 @@ article > footer.cardDomain {
   .toolbar label:first-child {
     grid-column: 1/-1;
   }
+}
+.sponsor {
+  margin: 24px 0;
+  text-align: center;
+}
+.sponsor small {
+  display: block;
+  margin-bottom: 6px;
+  opacity: 0.6;
+}
+.sponsor img {
+  display: block;
+  width: 100%;
+  max-width: 728px;
+  height: auto;
+  margin: 0 auto;
+}
+.accounts {
+  margin: 14px 0;
+  font-size: 12px;
+}
+.accounts ul {
+  list-style: none;
+  padding: 0;
+}
+.accounts li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.accounts select {
+  position: static;
+  opacity: 1;
+  width: auto;
+  margin-left: 6px;
+  padding: 4px 8px;
+}
+.swatches {
+  max-height: 210px;
+  overflow: auto;
+}
+.quick code {
+  display: block;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: #101011;
+  border: 1px dashed var(--border);
+  color: #eee;
+  font:
+    12px/1.55 "IBM Plex Mono",
+    monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.quickActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.quick small {
+  display: block;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.startPath .quick,
+.connect .quick {
+  margin-bottom: 14px;
+}
+.connect .quick {
+  margin-top: 14px;
+}
+.startPath .quickActions button {
+  height: 36px;
+}
+.startPath .quickActions button:before {
+  content: "[";
+}
+.startPath .quickActions button:after {
+  content: "]";
+}
+.agentPrompt {
+  margin-top: auto;
+}
+.agentPrompt button {
+  margin-top: 8px;
+}
+.startPath > button.primary {
+  align-self: start;
+  margin-bottom: 14px;
+}
+.autoSources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+.autoSources label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+.added {
+  padding-bottom: 14px;
+  margin-bottom: 6px;
+  border-bottom: 1px dashed var(--border);
+}
+.skillLink {
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .skillLink[href="/skill.md"] {
+    display: none;
+  }
+}
+.options .colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 27px);
+  gap: 10px;
+}
+.colors button[aria-pressed="true"] {
+  outline: 2px solid #f4efe7;
+  outline-offset: 2px;
+}
+.matchColor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 12px;
+  cursor: pointer;
 }

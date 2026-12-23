@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
-import { Glyph, Rule, Artifact, artworks, Title } from "./terminal";
+import { Glyph, Rule, Artifact, artworks, isAnimated, Title } from "./terminal";
 
 import { Scene } from "./art";
 import { scenes, tints } from "./scenes";
@@ -23,8 +23,15 @@ import {
   wrappedYear as year,
   sources,
   analyze,
+  providerOf,
+  accountNumber,
+  accountsOf,
+  newAccountKey,
+  sameUsage,
 } from "./stats";
-import { importFiles } from "./imports";
+import { importFiles, importFolder } from "./imports";
+import { decodeHandoff, handoffPrefix } from "./handoff";
+import { sponsor, sponsorLink } from "./sponsors";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-600.css";
@@ -33,7 +40,24 @@ import "./terminal.css";
 
 const fileOnly = import.meta.env.MODE === "hosted";
 
-const colors = ["#ff783e", "#a796ff", "#71e3af", "#70c5ff", "#ff83af"];
+// The later ones are sampled from the wallpapers.
+const colors = {
+  "#70c5ff": "Sky",
+  "#a796ff": "Violet",
+  "#71e3af": "Mint",
+  "#ff83af": "Pink",
+  "#ff783e": "Orange",
+  "#ff6359": "Lava",
+  "#f7a072": "Peach",
+  "#f0bd4f": "Gold",
+  "#e8cf9a": "Sand",
+  "#a9d66a": "Jungle",
+  "#3fd5c8": "Reef",
+  "#7f9cff": "Neon rain",
+  "#d58cf2": "Orchid",
+  "#e9b7c4": "Dawn",
+  "#d5e0ee": "Snow",
+};
 const fields = [
   ...metrics,
   "Activity",
@@ -45,8 +69,18 @@ function Brand() {
   return (
     <b className="brand">
       <Glyph>{">_"}</Glyph>
-      ai<span>.</span>wrapped
+      tokenflex<span>.</span>codes
     </b>
+  );
+}
+function Sponsor() {
+  return (
+    <aside className="sponsor" aria-label="Sponsor">
+      <small>Sponsored</small>
+      <a href={sponsor.href} target="_blank" rel="sponsored noopener">
+        <img src={sponsor.image} alt={sponsor.name} />
+      </a>
+    </aside>
   );
 }
 function Modal({ children, close }) {
@@ -71,20 +105,169 @@ function Modal({ children, close }) {
     </dialog>
   );
 }
-function Connect({ year, data, save, close }) {
+const windows = /Windows/.test(navigator.userAgent);
+const mac = /Mac/.test(navigator.userAgent);
+const autoSources = [
+  "claude-local",
+  "codex-local",
+  "gemini-local",
+  "opencode-local",
+];
+function connectCommand(chosen) {
+  const args = [
+    ...(location.origin === "https://tokenflex.codes" ? [] : [location.origin]),
+    ...(chosen.length < autoSources.length
+      ? chosen.map((id) => id.replace("-local", ""))
+      : []),
+  ];
+  return (
+    (windows ? "irm " : "curl -fsSL ") +
+    location.origin +
+    "/connect.mjs | node --input-type=module" +
+    (args.length ? " - " + args.join(" ") : "")
+  );
+}
+// Hosted: one terminal command, or a folder. Local: one button.
+function QuickConnect({ id, busy, onFolder, onScan }) {
+  const [copied, setCopied] = useState(false);
+  const [chosen, choose] = useState(autoSources);
+  const folder = useRef(),
+    code = useRef();
+  const picker = (
+    <div className="autoSources" role="group" aria-label="Tools to connect">
+      {autoSources.map((k) => {
+        const on = chosen.includes(k);
+        return (
+          <label key={k}>
+            <input
+              type="checkbox"
+              checked={on}
+              disabled={busy || (on && chosen.length === 1)}
+              onChange={() =>
+                choose(
+                  autoSources.filter((x) =>
+                    x === k ? !on : chosen.includes(x),
+                  ),
+                )
+              }
+            />
+            {sources[k][0]}
+          </label>
+        );
+      })}
+    </div>
+  );
+  if (!fileOnly)
+    return (
+      <div className="quick">
+        {picker}
+        <button
+          type="button"
+          className="primary"
+          disabled={busy}
+          onClick={() => onScan(chosen)}
+        >
+          {busy
+            ? "Reading usage…"
+            : chosen.length < autoSources.length
+              ? "Connect selected"
+              : "Connect everything"}
+        </button>
+      </div>
+    );
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(connectCommand(chosen));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      getSelection().selectAllChildren(code.current);
+    }
+  }
+  return (
+    <div className="quick">
+      {picker}
+      <code ref={code} aria-label="Connect command">
+        {connectCommand(chosen)}
+      </code>
+      <div className="quickActions">
+        <button
+          type="button"
+          className="primary"
+          onClick={copy}
+          aria-live="polite"
+        >
+          {copied ? "Copied ✓" : "Copy command"}
+        </button>
+        {id !== "opencode-local" && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => folder.current.click()}
+          >
+            {busy ? "Reading…" : "Choose folder"}
+          </button>
+        )}
+      </div>
+      <small>
+        Paste in {windows ? "PowerShell" : "Terminal"} with Node.js installed.
+        {id !== "opencode-local" && (
+          <>
+            {" "}
+            No Node? Choose{" "}
+            {id
+              ? "~/." + id.replace("-local", "")
+              : "~/.claude, ~/.codex or ~/.gemini"}
+            {mac
+              ? " (press ⌘⇧. to show hidden folders)."
+              : windows
+                ? " in your user folder."
+                : " (press Ctrl+H to show hidden folders)."}
+            {!id && " Repeat for each one and they add up."}
+          </>
+        )}
+      </small>
+      <input
+        hidden
+        type="file"
+        ref={folder}
+        webkitdirectory=""
+        aria-label="Usage folder"
+        onChange={(e) => {
+          if (e.target.files.length) onFolder([...e.target.files]);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+}
+function Connect({ year, data, save, remove, close, quick }) {
   const [id, select] = useState(""),
     [error, fail] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [target, setTarget] = useState(""),
+    [added, setAdded] = useState("");
+  const accounts = accountsOf(data, id);
+  // Where file and key results go; "new" adds an account alongside the others.
+  const destination = accounts.includes(target)
+    ? target
+    : target === "new"
+      ? newAccountKey(data, id)
+      : (accounts[0] ?? id);
   const file = useRef(),
     key = useRef(),
     controller = useRef();
   useEffect(() => () => controller.current?.abort(), []);
-  async function sync(files) {
+  async function sync(files, folder) {
     setBusy(true);
     fail("");
     try {
       let rows;
-      if (fileOnly || files) rows = await importFiles(files, id, year);
+      if (folder) {
+        rows = (await importFolder(files, year)).data[id];
+        if (!rows)
+          throw Error("No " + sources[id][0] + " usage found in that folder.");
+      } else if (fileOnly || files) rows = await importFiles(files, id, year);
       else {
         controller.current = new AbortController();
         const res = await fetch("/api/usage", {
@@ -103,7 +286,18 @@ function Connect({ year, data, save, close }) {
             year +
             ". Import a file containing 2026 usage.",
         );
-      if (!controller.current?.signal.aborted) save(id, rows);
+      // A local scan already covers every account folder, so it keeps its own slot.
+      const slot = !fileOnly && !files && local ? id : destination;
+      if (accounts.some((k) => k !== slot && sameUsage(data[k], rows)))
+        throw Error(
+          "This usage matches an account you already added, so it was not counted twice.",
+        );
+      if (!controller.current?.signal.aborted) {
+        save(slot, rows);
+        setAdded(sources[id][0]);
+        select("");
+        setTarget("");
+      }
     } catch (e) {
       fail(e.message);
     } finally {
@@ -129,11 +323,22 @@ function Connect({ year, data, save, close }) {
         </h3>
         {!id ? (
           <>
+            {added && (
+              <div className="added">
+                <p role="status">
+                  Added {added}. Choose another source to combine totals.
+                </p>
+                <button className="primary" onClick={close}>
+                  View my Wrapped
+                </button>
+              </div>
+            )}
             <p>
-              {fileOnly
-                ? "Select a source and import your usage files. No sign-in required. Only aggregated stats are saved in this browser."
-                : "Choose a provider to load your 2026 usage. Add more to combine totals."}
+              Connect several tools at once, or add sources one by one below.
+              Everything is combined.
             </p>
+            <QuickConnect {...quick} />
+            {quick.error && <p role="alert">{quick.error}</p>}
             <input
               type="search"
               placeholder={"Search " + Object.keys(sources).length + " sources"}
@@ -151,10 +356,14 @@ function Connect({ year, data, save, close }) {
                     <Logo id={k} />
                     {sources[k][0]}
                     <small>
-                      {data[k]
-                        ? "Connected"
+                      {accountsOf(data, k).length
+                        ? accountsOf(data, k).length > 1
+                          ? accountsOf(data, k).length + " accounts"
+                          : "Connected"
                         : fileOnly
-                          ? "File"
+                          ? k.endsWith("-local")
+                            ? "Auto or file"
+                            : "File"
                           : k.endsWith("-local")
                             ? "Local or file"
                             : !remote(k)
@@ -163,10 +372,10 @@ function Connect({ year, data, save, close }) {
                     </small>
                     <Glyph>{"+"}</Glyph>
                   </button>
-                  {data[k] && (
+                  {accountsOf(data, k).length > 0 && (
                     <button
                       aria-label={"Remove " + sources[k][0]}
-                      onClick={() => save(k, null)}
+                      onClick={() => remove(accountsOf(data, k))}
                     >
                       <Glyph>{"−"}</Glyph>
                     </button>
@@ -181,12 +390,57 @@ function Connect({ year, data, save, close }) {
               disabled={busy}
               onClick={() => {
                 select("");
+                setTarget("");
                 fail("");
               }}
             >
               <Glyph>{"←"}</Glyph>
               All providers
             </button>
+            {accounts.length > 0 && (
+              <div className="accounts">
+                <ul>
+                  {accounts.map((k) => (
+                    <li key={k}>
+                      <span>
+                        Account {accountNumber(k)} ·{" "}
+                        {compact(data[k].reduce((n, r) => n + r.tokens, 0))}{" "}
+                        tokens
+                      </span>
+                      <button
+                        disabled={busy}
+                        aria-label={"Remove account " + accountNumber(k)}
+                        onClick={() => remove([k])}
+                      >
+                        <Glyph>{"−"}</Glyph>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <label>
+                  Save {fileOnly || !local ? "next sync" : "imported files"} as{" "}
+                  <select
+                    disabled={busy}
+                    value={target === "new" ? "new" : destination}
+                    onChange={(e) => setTarget(e.target.value)}
+                  >
+                    {accounts.map((k) => (
+                      <option key={k} value={k}>
+                        Replace account {accountNumber(k)}
+                      </option>
+                    ))}
+                    <option value="new">Add another account</option>
+                  </select>
+                </label>
+              </div>
+            )}
+            {fileOnly && local && (
+              <QuickConnect
+                id={id}
+                busy={busy}
+                onFolder={(files) => sync(files, true)}
+              />
+            )}
             {!fileOnly && (local || remote(id)) && (
               <form
                 onSubmit={(e) => {
@@ -203,7 +457,13 @@ function Connect({ year, data, save, close }) {
                         "codex-local": "~/.codex sessions",
                         "opencode-local": "the local OpenCode database",
                       }[id] +
-                      " on this computer. Only model names and usage totals grouped by date and six-hour interval reach the dashboard."
+                      " on this computer" +
+                      (id === "codex-local" || id === "claude-local"
+                        ? ", including other account folders such as ~/." +
+                          id.split("-")[0] +
+                          "-work"
+                        : "") +
+                      ". Only model names and usage totals grouped by date and six-hour interval reach the dashboard."
                     : "Use a " +
                       (id === "xai"
                         ? "team management key"
@@ -229,20 +489,32 @@ function Connect({ year, data, save, close }) {
             <p>
               {id === "antigravity" &&
                 "Choose a dated Antigravity token usage export. Raw conversation databases are unsupported. "}
-              {id === "cursor"
-                ? "Export usage CSV from your Cursor dashboard. "
-                : local
-                  ? {
-                      "claude-local":
-                        "Select JSONL session files from ~/.claude/projects. ",
-                      "codex-local":
-                        "Select rollout JSONL files from ~/.codex/sessions. ",
-                      "gemini-local":
-                        "Select session JSON or JSONL files from ~/.gemini/tmp. ",
-                      "opencode-local":
-                        "Select exported OpenCode session JSON files. ",
-                    }[id]
-                  : ""}
+              {id === "cursor" ? (
+                <>
+                  Export the usage CSV from your{" "}
+                  <a
+                    href="https://cursor.com/dashboard/usage"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Cursor dashboard
+                  </a>
+                  , then import it here.{" "}
+                </>
+              ) : local ? (
+                {
+                  "claude-local":
+                    "Or select JSONL session files from ~/.claude/projects. ",
+                  "codex-local":
+                    "Or select rollout JSONL files from ~/.codex/sessions. ",
+                  "gemini-local":
+                    "Or select session JSON or JSONL files from ~/.gemini/tmp. ",
+                  "opencode-local":
+                    "Or select exported OpenCode session JSON files. ",
+                }[id]
+              ) : (
+                ""
+              )}
               CSV or JSON with date, tokens, requests and model is also
               supported. Files stay in this browser.
             </p>
@@ -261,9 +533,6 @@ function Connect({ year, data, save, close }) {
               <Glyph>{"↑"}</Glyph>
               Import files
             </button>
-            {data[id] && (
-              <p>Syncing again replaces this provider’s 2026 usage.</p>
-            )}
             {busy && <p role="status">Reading usage…</p>}
             {error && <p role="alert">{error}</p>}
           </>
@@ -273,13 +542,25 @@ function Connect({ year, data, save, close }) {
     </Modal>
   );
 }
-function Background({ scene, color, live = false }) {
+function Background({ scene, color, live = false, thumb = false }) {
   if (artworks[scene])
-    return <Artifact scene={scene} color={color} live={live} />;
+    return (
+      <Artifact
+        key={scene}
+        scene={scene}
+        color={color}
+        live={live}
+        thumb={thumb}
+      />
+    );
   return scene === "original" ? (
     <Scene color={color} />
   ) : (
-    <img className="landscape" src={"/scenes/" + scene + ".webp"} alt="" />
+    <img
+      className="landscape"
+      src={"/scenes/" + (thumb ? "thumb/" : "") + scene + ".webp"}
+      alt=""
+    />
   );
 }
 function Panorama({ scene, color, live = false }) {
@@ -298,7 +579,7 @@ function Editor({ auto, mode, s, config, update, close, filter }) {
     box = useRef();
   const [busy, setBusy] = useState(false),
     [error, fail] = useState("");
-  const { name, color, visible, scene, range } = config;
+  const { name, color, match, visible, scene, range } = config;
   const timed = s.timeBands.some(Boolean);
   const showTiming = timed && config.timing;
   const ideas = [
@@ -411,7 +692,7 @@ function Editor({ auto, mode, s, config, update, close, filter }) {
               </div>
             )}
             {show("Top 3 models") && <Models s={s} />}
-            <footer className="cardDomain">tokenflex.top</footer>
+            <footer className="cardDomain">tokenflex.codes</footer>
           </article>
         </div>
         <div className="options">
@@ -429,7 +710,7 @@ function Editor({ auto, mode, s, config, update, close, filter }) {
                 aria-pressed={scene === id}
                 onClick={() => update({ ...config, scene: id })}
               >
-                <Background scene={id} color={color} />
+                <Background scene={id} color={color} thumb />
                 {scene === id && <Glyph>{"✓"}</Glyph>}
               </button>
             ))}
@@ -459,15 +740,28 @@ function Editor({ auto, mode, s, config, update, close, filter }) {
             maxLength={40}
             onChange={(e) => update({ ...config, name: e.target.value })}
           />
+          <div className="subhead">
+            Accent color
+            <label className="matchColor">
+              <input
+                type="checkbox"
+                checked={match}
+                onChange={() => update({ ...config, match: !match })}
+              />
+              Match wallpaper
+            </label>
+          </div>
           <div className="colors">
-            {colors.map((c) => (
+            {Object.entries(colors).map(([c, title]) => (
               <button
-                aria-label={"Accent " + c}
+                aria-label={"Accent " + title}
+                aria-pressed={!match && color === c}
+                title={title}
                 key={c}
-                onClick={() => update({ ...config, color: c })}
+                onClick={() => update({ ...config, color: c, match: false })}
                 style={{ background: c }}
               >
-                {color === c && <Glyph>{"✓"}</Glyph>}
+                {!match && color === c && <Glyph>{"✓"}</Glyph>}
               </button>
             ))}
           </div>
@@ -543,7 +837,7 @@ function Editor({ auto, mode, s, config, update, close, filter }) {
     </Modal>
   );
 }
-function StartOptions({ year, empty, connect }) {
+function StartOptions({ year, empty, connect, quick }) {
   const [copied, setCopied] = useState(false);
   const input = useRef();
   const prompt =
@@ -558,7 +852,6 @@ function StartOptions({ year, empty, connect }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      input.current.closest("details").open = true;
       input.current.focus();
       input.current.select();
     }
@@ -567,24 +860,29 @@ function StartOptions({ year, empty, connect }) {
     <section className="startOptions" aria-label="Create your AI Wrapped">
       <div className="panel startPath">
         <h2>
-          <Glyph>{">_"}</Glyph>Generate with one prompt
+          <Glyph>{">_"}</Glyph>Connect everything at once
         </h2>
-        <p>Paste into Claude Code, Codex or Gemini CLI to save a PNG.</p>
-        <div className="startAction">
-          <button className="primary" onClick={copy} aria-live="polite">
+        <p>
+          Finds Claude Code, Codex, Gemini CLI and OpenCode on your computer
+          {fileOnly && ", then opens your Wrapped here"}. No sign-in, and your
+          chats are never uploaded.
+        </p>
+        <QuickConnect {...quick} />
+        {quick.notice && <p role="status">{quick.notice}</p>}
+        {quick.error && <p role="alert">{quick.error}</p>}
+        <details className="agentPrompt">
+          <summary>Or ask your coding agent for a PNG</summary>
+          <textarea
+            readOnly
+            aria-label="Agent prompt"
+            ref={input}
+            value={prompt}
+            onFocus={(e) => e.target.select()}
+          />
+          <button onClick={copy} aria-live="polite">
             {copied ? "Copied ✓" : "Copy prompt"}
           </button>
-          <details>
-            <summary>View prompt</summary>
-            <textarea
-              readOnly
-              aria-label="Agent prompt"
-              ref={input}
-              value={prompt}
-              onFocus={(e) => e.target.select()}
-            />
-          </details>
-        </div>
+        </details>
       </div>
       <span className="either">OR</span>
       <div className="panel startPath">
@@ -594,8 +892,9 @@ function StartOptions({ year, empty, connect }) {
         </h2>
         <p>
           {fileOnly
-            ? "Import a usage file to explore your stats and customize your card."
-            : "Read local logs, use an API key or import a usage file."}
+            ? "Import a usage file from Cursor, OpenAI, Anthropic and more."
+            : "Read one local source, use an API key or import a usage file."}{" "}
+          Use more than one account? Add each one and their usage is combined.
         </p>
         <div className="startAction">
           <button className="primary" onClick={connect}>
@@ -637,31 +936,150 @@ function App() {
   const [saved, setSaved] = useState(() =>
     JSON.parse(localStorage.wrapped || "{}"),
   );
-  const [config, update] = useState({
+  const [settings, update] = useState({
     name: "",
-    scene: "planet",
+    scene: "aurora-fjord",
     range: [0, 11],
     chartRange: [0, 11],
     chartType: "Line",
-    color: colors[0],
+    color: Object.keys(colors)[0],
+    match: false,
     visible: fields,
   });
+  // Line-art wallpapers have no color of their own and keep the last one.
+  const config = {
+    ...settings,
+    color: (settings.match && tints[settings.scene]) || settings.color,
+  };
   const data = saved[year];
   const empty = !data || !Object.keys(data).length;
   const s = useMemo(
     () =>
-      empty ? null : analyze(filter ? { [filter]: data[filter] } : data, year),
+      empty
+        ? null
+        : analyze(
+            filter
+              ? Object.fromEntries(
+                  accountsOf(data, filter).map((k) => [k, data[k]]),
+                )
+              : data,
+            year,
+          ),
     [filter, data, empty],
   );
-  function save(id, rows) {
-    const next = { ...saved, [year]: { ...data, [id]: rows } };
-    if (!rows) delete next[year][id];
-    if (!Object.keys(next[year]).length) delete next[year];
+  function store(entries) {
+    const next = { ...saved, [year]: entries };
+    if (!Object.keys(entries).length) delete next[year];
     localStorage.wrapped = JSON.stringify(next);
     setSaved(next);
     setFilter("");
     open("");
   }
+  const [busy, setBusy] = useState(false),
+    [notice, setNotice] = useState(""),
+    [error, fail] = useState("");
+  // Adds several sources in one go, replacing earlier results for the same ones.
+  function addAll(found, extra = "") {
+    store({ ...data, ...found });
+    setNotice(
+      "Connected " +
+        Object.keys(found)
+          .map((id) => sources[id][0])
+          .join(", ") +
+        "." +
+        extra,
+    );
+  }
+  useEffect(() => {
+    if (notice) document.querySelector(".toolbar")?.scrollIntoView();
+  }, [notice]);
+  async function quickly(work) {
+    setBusy(true);
+    setNotice("");
+    fail("");
+    try {
+      await work();
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const quick = {
+    busy,
+    notice,
+    error,
+    onFolder: (files) =>
+      quickly(async () => {
+        const { data: found, compressed } = await importFolder(files, year);
+        addAll(
+          found,
+          compressed
+            ? ` Skipped ${compressed} compressed Codex logs. The command can read them.`
+            : "",
+        );
+      }),
+    onScan: (chosen) =>
+      quickly(async () => {
+        const found = {};
+        let problem;
+        for (const provider of chosen) {
+          const res = await fetch("/api/usage", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ year, provider }),
+          });
+          const result = await res.json();
+          if (result.rows?.length) found[provider] = result.rows;
+          else if (!res.ok && res.status !== 404) problem ??= result.error;
+        }
+        if (!Object.keys(found).length)
+          throw Error(
+            problem ?? "No " + year + " usage found on this computer.",
+          );
+        addAll(found, problem ? " " + problem : "");
+      }),
+  };
+  useEffect(() => {
+    // The connector opens this page with its results in the fragment.
+    const { hash } = location;
+    if (hash.startsWith(handoffPrefix)) {
+      history.replaceState(null, "", location.pathname);
+      quickly(async () => {
+        const found = await decodeHandoff(hash);
+        const replaced = Object.keys(found).filter(
+          (id) => data?.[id] && !sameUsage(data[id], found[id]),
+        );
+        // Links can come from anyone, so never overwrite saved usage silently.
+        if (
+          replaced.length &&
+          !confirm(
+            "Replace your saved " +
+              replaced.map((id) => sources[id][0]).join(", ") +
+              " usage with this new scan?",
+          )
+        )
+          return;
+        addAll(found);
+      });
+    }
+    // Keep the tab the command was copied from up to date as well.
+    const sync = (e) => {
+      if (e.key === "wrapped") setSaved(JSON.parse(e.newValue || "{}"));
+    };
+    addEventListener("storage", sync);
+    return () => removeEventListener("storage", sync);
+  }, []);
+  const save = (key, rows) => {
+    store({ ...data, [key]: rows });
+    open("connect"); // stay open so more sources can be added
+  };
+  const remove = (keys) =>
+    store(
+      Object.fromEntries(
+        Object.entries(data).filter(([key]) => !keys.includes(key)),
+      ),
+    );
   const edit = () => open("edit");
   return (
     <>
@@ -679,6 +1097,9 @@ function App() {
             rel="noreferrer"
           >
             [ skill.md ]
+          </a>
+          <a className="skillLink" href={sponsorLink}>
+            [ sponsor ]
           </a>
         </div>
       </header>
@@ -701,7 +1122,7 @@ function App() {
               <button aria-label="Next scene" onClick={() => cycleScene(1)}>
                 ›
               </button>
-              {artworks[config.scene] && (
+              {isAnimated(config.scene) && (
                 <button
                   aria-label={paused ? "Play animation" : "Pause animation"}
                   onClick={() => setPaused(!paused)}
@@ -724,8 +1145,10 @@ function App() {
         <StartOptions
           year={year}
           empty={empty}
+          quick={quick}
           connect={() => open("connect")}
         />
+        {fileOnly && sponsor && <Sponsor />}
         {s && (
           <>
             <div className="toolbar row">
@@ -739,7 +1162,7 @@ function App() {
                   onChange={(e) => setFilter(e.target.value)}
                 >
                   <option value="">All providers</option>
-                  {Object.keys(data).map((k) => (
+                  {[...new Set(Object.keys(data).map(providerOf))].map((k) => (
                     <option key={k} value={k}>
                       {sources[k][0]}
                     </option>
@@ -782,13 +1205,23 @@ function App() {
             : "Local scans use device time · APIs use UTC · "}
           Usage stays on this device
           <br />
+          <a href={sponsorLink}>[ sponsor this website ]</a>{" "}
           <a href="https://ascii.rest/" target="_blank" rel="noreferrer">
             [ art by ascii.rest ]
           </a>
         </footer>
       </main>
       {modal === "connect" && (
-        <Connect {...{ year, data: data || {}, save, close: () => open("") }} />
+        <Connect
+          {...{
+            year,
+            data: data || {},
+            save,
+            remove,
+            quick,
+            close: () => open(""),
+          }}
+        />
       )}
       {(modal === "edit" || modal === "export") && (
         <Editor

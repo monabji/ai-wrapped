@@ -7,16 +7,56 @@ import blackHole from "ascii.rest/pieces/black-hole";
 import cat from "ascii.rest/pieces/cat";
 import landscape from "ascii.rest/pieces/landscape";
 import synthwave from "ascii.rest/pieces/synthwave";
+import galaxy from "ascii.rest/pieces/galaxy";
+import solarSystem from "ascii.rest/pieces/solar-system";
+import eclipse from "ascii.rest/pieces/eclipse";
+import rocket from "ascii.rest/pieces/rocket";
+import torusKnot from "ascii.rest/pieces/torus-knot";
+import lighthouse from "ascii.rest/pieces/lighthouse";
+import skyline from "ascii.rest/pieces/skyline";
+import earth from "ascii.rest/pieces/earth";
+import moonPhases from "ascii.rest/pieces/moon-phases";
+import aurora from "ascii.rest/pieces/aurora";
+import owl from "ascii.rest/pieces/owl";
+import campfire from "ascii.rest/pieces/campfire";
+import hawaMahal from "ascii.rest/pieces/hawa-mahal";
+import ferrisWheel from "ascii.rest/pieces/ferris-wheel";
+import fractalTree from "ascii.rest/pieces/fractal-tree";
+import vinyl from "ascii.rest/pieces/vinyl";
+import butterfly from "ascii.rest/pieces/butterfly";
+import juliaSet from "ascii.rest/pieces/julia-set";
 import starfield from "ascii.rest/pieces/starfield";
 
-export const artworks = {
+const animated = {
   planet,
   bonsai,
   "black-hole": blackHole,
   cat,
   landscape,
   synthwave,
+  galaxy,
+  "solar-system": solarSystem,
+  eclipse,
+  rocket,
+  "torus-knot": torusKnot,
+  lighthouse,
 };
+export const artworks = {
+  ...animated,
+  skyline: skyline,
+  earth: earth,
+  "moon-phases": moonPhases,
+  aurora: aurora,
+  owl: owl,
+  campfire: campfire,
+  "hawa-mahal": hawaMahal,
+  "ferris-wheel": ferrisWheel,
+  "fractal-tree": fractalTree,
+  vinyl: vinyl,
+  butterfly: butterfly,
+  "julia-set": juliaSet,
+};
+export const isAnimated = (scene) => Object.hasOwn(animated, scene);
 const ornaments = dividers({ width: 41 })(0).split("\n");
 export function Rule({ index = 11 }) {
   return (
@@ -29,9 +69,12 @@ export function Glyph({ children }) {
   return <span className="glyph" aria-hidden="true" data-symbol={children} />;
 }
 
-export function Artifact({ scene, color, live }) {
+// Shown as stills at the moment each one looks best (seconds in).
+const stillAt = 5;
+
+export function Artifact({ scene, color, live, thumb }) {
   const ref = useRef();
-  const frame = useRef(2);
+  const frame = useRef(isAnimated(scene) ? 2 : stillAt);
   useLayoutEffect(() => {
     const canvas = ref.current,
       ctx = canvas.getContext("2d");
@@ -77,7 +120,7 @@ export function Artifact({ scene, color, live }) {
       );
     };
     draw(frame.current);
-    if (!live) return;
+    if (!live || !isAnimated(scene)) return;
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const timer = setInterval(() => {
       if (
@@ -89,7 +132,14 @@ export function Artifact({ scene, color, live }) {
     }, 100);
     return () => clearInterval(timer);
   }, [scene, color, live]);
-  return <canvas aria-hidden="true" ref={ref} width={1280} height={600} />;
+  return (
+    <canvas
+      aria-hidden="true"
+      ref={ref}
+      width={thumb ? 320 : 1280}
+      height={thumb ? 150 : 600}
+    />
+  );
 }
 
 export function Title() {

@@ -1,18 +1,18 @@
 import { readFile } from "node:fs/promises";
 import { defineConfig } from "vite";
 import { api } from "./server.mjs";
+const files = {
+  "/skill.md": ["skills/tokenflex/SKILL.md", "text/markdown; charset=utf-8"],
+  "/tokenflex.tgz": ["dist/hosted/tokenflex.tgz", "application/gzip"],
+  "/connect.mjs": ["dist/hosted/connect.mjs", "text/javascript"],
+};
 function register(server) {
   server.middlewares.use(async (req, res, next) => {
-    const skill = req.url === "/skill.md";
-    if (!skill && req.url !== "/tokenflex.tgz") return next();
+    const file = files[req.url];
+    if (!file) return next();
     try {
-      const bytes = await readFile(
-        skill ? "skills/tokenflex/SKILL.md" : "dist/hosted/tokenflex.tgz",
-      );
-      res.setHeader(
-        "Content-Type",
-        skill ? "text/markdown; charset=utf-8" : "application/gzip",
-      );
+      const bytes = await readFile(file[0]);
+      res.setHeader("Content-Type", file[1]);
       res.end(bytes);
     } catch {
       res.statusCode = 404;

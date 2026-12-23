@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, afterEach, before, beforeEach, test } from "node:test";
 import { zstdCompressSync } from "node:zlib";
-import { api } from "./server.mjs";
+import { api, scanHistory } from "./server.mjs";
 
 process.env.TZ = "UTC";
 const realFetch = globalThis.fetch;
@@ -15,6 +15,10 @@ let server, home, port;
 
 before(async () => {
   home = await mkdtemp(join(tmpdir(), "wrapped-"));
+  // Account folders are discovered under the home directory, so isolate it.
+  process.env.HOME = process.env.USERPROFILE = home;
+  delete process.env.TOKENFLEX_CODEX_HOMES;
+  delete process.env.TOKENFLEX_CLAUDE_HOMES;
   process.env.CODEX_HOME = join(home, "codex");
   process.env.CLAUDE_CONFIG_DIR = join(home, "claude");
   process.env.XDG_DATA_HOME = join(home, "data");
@@ -448,4 +452,41 @@ test("provider errors do not expose the key or response", async () => {
   });
   assert.equal(status, 401);
   assert.doesNotMatch(text, /secret/);
+});
+
+test("local scans combine every account folder", async () => {
+  const session = (id, tokens) =>
+    [
+      { type: "session_meta", payload: { id } },
+      {
+        type: "event_msg",
+        timestamp: "2026-09-09T10:00:00Z",
+        payload: {
+          type: "token_count",
+          info: {
+            last_token_usage: { input_tokens: tokens, output_tokens: 0 },
+          },
+        },
+      },
+    ]
+      .map((line) => JSON.stringify(line))
+      .join("\n");
+  // ~/.codex-work holds a second account plus a copy of the first one's session.
+  for (const [dir, id, tokens] of [
+    [".codex", "multi-a", 11],
+    [".codex-work", "multi-a", 11],
+    [".codex-work", "multi-b", 31],
+  ]) {
+    await mkdir(join(home, dir, "sessions"), { recursive: true });
+    await writeFile(
+      join(home, dir, "sessions", `rollout-${id}.jsonl`),
+      session(id, tokens),
+    );
+  }
+  const rows = await scanHistory("codex-local", 2026);
+  const day = rows.filter((row) => row.date === "2026-09-09");
+  assert.equal(
+    day.reduce((sum, row) => sum + row.tokens, 0),
+    42,
+  );
 });

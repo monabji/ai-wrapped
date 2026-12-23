@@ -4,9 +4,9 @@ import { createReadStream } from "node:fs";
 import { geminiUsage } from "./gemini.js";
 import { readdir, stat, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { createInterface } from "node:readline";
-import { createZstdDecompress } from "node:zlib";
+import zlib from "node:zlib";
 
 const DAY = 86_400_000;
 const MAX_BODY = 16_384;
@@ -379,10 +379,12 @@ async function logFiles(roots, pattern) {
 
 // Parses only lines containing one of the markers; everything else, including prompts, is dropped.
 async function readEntries(path, markers, visit) {
+  // Node before 22.15 cannot read zstd. The connector says so.
+  if (path.endsWith(".zst") && !zlib.createZstdDecompress) return;
   const source = createReadStream(path);
   let input = source;
   if (path.endsWith(".zst")) {
-    input = createZstdDecompress();
+    input = zlib.createZstdDecompress();
     source.on("error", (error) => input.destroy(error));
     source.pipe(input);
   }
@@ -489,10 +491,37 @@ async function parseCodex(path) {
   return session;
 }
 
+// Every account's home: the default, the tool's own override, siblings such as ~/.codex-work,
+// and any listed in `extra`. Overlapping copies are safe: logs are de-duplicated by id.
+async function accountHomes(name, override, extra) {
+  const entries = await readdir(homedir()).catch(() => []);
+  const sibling = new RegExp(`^\\.${name}[-_].+`);
+  return [
+    ...new Set(
+      [
+        join(homedir(), `.${name}`),
+        override,
+        ...entries
+          .filter((entry) => sibling.test(entry))
+          .sort()
+          .map((entry) => join(homedir(), entry)),
+        ...(extra?.split(delimiter) ?? []),
+      ].filter(Boolean),
+    ),
+  ];
+}
+
 async function codexLocal({ rows }) {
-  const home = process.env.CODEX_HOME || join(homedir(), ".codex");
+  const homes = await accountHomes(
+    "codex",
+    process.env.CODEX_HOME,
+    process.env.TOKENFLEX_CODEX_HOMES,
+  );
   const files = await logFiles(
-    [join(home, "sessions"), join(home, "archived_sessions")],
+    homes.flatMap((home) => [
+      join(home, "sessions"),
+      join(home, "archived_sessions"),
+    ]),
     /^rollout-.*\.jsonl(\.zst)?$/,
   );
   if (!files.length)
@@ -556,9 +585,14 @@ function keepLargest(map, key, value) {
 }
 
 async function claudeLocal({ rows }) {
-  const roots = process.env.CLAUDE_CONFIG_DIR
-    ? [process.env.CLAUDE_CONFIG_DIR]
-    : [join(homedir(), ".claude"), join(homedir(), ".config", "claude")];
+  const roots = [
+    ...(await accountHomes(
+      "claude",
+      process.env.CLAUDE_CONFIG_DIR,
+      process.env.TOKENFLEX_CLAUDE_HOMES,
+    )),
+    join(homedir(), ".config", "claude"),
+  ];
   const files = await logFiles(
     roots.map((root) => join(root, "projects")),
     /\.jsonl$/,

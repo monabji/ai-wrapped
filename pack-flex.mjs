@@ -1,6 +1,7 @@
 import { cp, mkdir, writeFile, readFile, copyFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
+import { build } from "vite";
 const dir = resolve("dist/agent");
 await mkdir(dir, { recursive: true });
 for (const file of [
@@ -39,3 +40,20 @@ const file = execFileSync(
 ).trim();
 await copyFile(dir + "/" + file, "dist/hosted/tokenflex.tgz");
 await copyFile("skills/tokenflex/SKILL.md", "dist/hosted/skill.md");
+await build({
+  configFile: false,
+  publicDir: false,
+  logLevel: "warn",
+  build: {
+    ssr: "connect.mjs",
+    outDir: "dist/hosted",
+    emptyOutDir: false,
+    minify: false,
+    rolldownOptions: {
+      output: { entryFileNames: "connect.mjs", codeSplitting: false },
+    },
+  },
+});
+// Windows PowerShell pipes ASCII only.
+if (/[^\x00-\x7f]/.test(await readFile("dist/hosted/connect.mjs", "utf8")))
+  throw Error("connect.mjs must stay ASCII-only");

@@ -9,6 +9,8 @@ Run on the user's computer with terminal access. If you cannot access that compu
 
 Only 2026 is supported. Use the requested sources, defaulting to available Claude Code, Codex, Gemini CLI and OpenCode history. Only include Cursor when the user supplies a usage CSV. Do not search for exports.
 
+Local Codex and Claude Code scans include all account folders such as ~/.codex-work. If the user keeps an account elsewhere, set TOKENFLEX_CODEX_HOMES or TOKENFLEX_CLAUDE_HOMES to its path. Repeat --cursor or --file to combine exports from several accounts.
+
 Check Node.js is 22.15+ and npm is available. Use the origin of the skill URL the user provided as BASE, including its port. If running an installed copy without a URL, use the local AI Wrapped checkout's npm run flex command instead. Use only the user's specified AI Wrapped origin, never a redirect to another host.
 
 Use a fresh temporary directory for the package. Run these commands from the requested output folder or current directory, substituting the actual origin for BASE. On Windows use equivalent temporary-directory and download commands. If any step fails, stop and report the error. Inspect the downloaded CLI before running it.

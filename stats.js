@@ -47,6 +47,24 @@ export const sources = {
   moonshot: ["Moonshot", "moonshot"],
   other: ["Other", ""],
 };
+// Saved keys are a source id, plus "#2", "#3"... for further accounts of that source.
+export const providerOf = (key) => key.split("#")[0];
+export const accountNumber = (key) => Number(key.split("#")[1] ?? 1);
+export const accountsOf = (data, id) =>
+  Object.keys(data)
+    .filter((key) => providerOf(key) === id)
+    .sort((a, b) => accountNumber(a) - accountNumber(b));
+export function newAccountKey(data, id) {
+  let key = id;
+  for (let n = 2; data[key]; n++) key = id + "#" + n;
+  return key;
+}
+const fingerprint = (rows) =>
+  rows
+    .map((r) => [r.date, r.model, r.tokens, r.requests].join("|"))
+    .sort()
+    .join("\n");
+export const sameUsage = (a, b) => fingerprint(a) === fingerprint(b);
 export const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(
   " ",
 );
@@ -60,28 +78,31 @@ export function analyze(data, year) {
     models = new Map(),
     timeBands = [0, 0, 0, 0];
   let requests = 0;
-  const breakdown = Object.entries(data)
-    .map(([id, rows]) => {
-      let total = 0;
-      for (const r of rows) {
-        total += r.tokens;
-        r.timeBands?.forEach((value, i) => {
-          timeBands[i] += value;
-        });
-        requests += r.requests;
-        if (r.tokens || r.requests)
-          daily[r.date] = (daily[r.date] || 0) + r.tokens;
-        const month = Number(r.date.slice(5, 7)) - 1;
-        monthly[month] += r.tokens;
-        if (r.tokens)
-          perMonth[month].set(
-            r.model,
-            (perMonth[month].get(r.model) || 0) + r.tokens,
-          );
-        models.set(r.model, (models.get(r.model) || 0) + r.tokens);
-      }
-      return { id, total };
-    })
+  const totals = new Map();
+  Object.entries(data).forEach(([key, rows]) => {
+    let total = 0;
+    for (const r of rows) {
+      total += r.tokens;
+      r.timeBands?.forEach((value, i) => {
+        timeBands[i] += value;
+      });
+      requests += r.requests;
+      if (r.tokens || r.requests)
+        daily[r.date] = (daily[r.date] || 0) + r.tokens;
+      const month = Number(r.date.slice(5, 7)) - 1;
+      monthly[month] += r.tokens;
+      if (r.tokens)
+        perMonth[month].set(
+          r.model,
+          (perMonth[month].get(r.model) || 0) + r.tokens,
+        );
+      models.set(r.model, (models.get(r.model) || 0) + r.tokens);
+    }
+    const id = providerOf(key);
+    totals.set(id, (totals.get(id) || 0) + total);
+  });
+  const breakdown = [...totals]
+    .map(([id, total]) => ({ id, total }))
     .sort((a, b) => b.total - a.total);
   const days = [];
   for (let t = Date.UTC(year, 0); t < Date.UTC(year + 1, 0); t += day) {

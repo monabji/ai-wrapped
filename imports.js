@@ -254,11 +254,14 @@ function parseJson(data, provider, seen, out) {
   else walkJson(rest, provider, {}, out);
 }
 
-function parseJsonLines(text, provider, seen, out) {
+// The only log lines that carry usage or the model it belongs to.
+const USAGE_LINE = /"(usage|token_count|turn_context|session_meta|tokens)"/;
+
+function parseJsonLines(text, provider, seen, out, lenient) {
   const lines = text
     .split("\n")
     .map((line) => line.trim())
-    .filter(Boolean);
+    .filter((line) => line && (!lenient || USAGE_LINE.test(line)));
   let codexModel;
   let codexTotal;
   lines.forEach((line, index) => {
@@ -266,6 +269,7 @@ function parseJsonLines(text, provider, seen, out) {
     try {
       entry = JSON.parse(line);
     } catch {
+      if (lenient) return;
       // A session still being written can end in a partial line.
       if (index === lines.length - 1 && index > 0) return;
       throw new Error(`invalid JSON on non-empty line ${index + 1}`);
@@ -321,12 +325,12 @@ function parseJsonLines(text, provider, seen, out) {
   });
 }
 
-function parseFile(name, text, provider, seen, out) {
+function parseFile(name, text, provider, seen, out, lenient) {
   const body = text.replace(/^\uFEFF/, "").trim();
   if (!body) return;
   const lower = name.toLowerCase();
   if (lower.endsWith(".jsonl") || lower.endsWith(".ndjson"))
-    return parseJsonLines(body, provider, seen, out);
+    return parseJsonLines(body, provider, seen, out, lenient);
   if (lower.endsWith(".json") || /^[[{]/.test(body)) {
     let data;
     try {
@@ -351,9 +355,15 @@ function parseFile(name, text, provider, seen, out) {
  * @param {FileList|File[]} files
  * @param {string} provider one of PROVIDERS
  * @param {number|string} year four-digit year; records from other years are dropped
+ * @param {{lenient?: boolean}} [options] lenient skips unreadable files and lines, for whole folders
  * @returns {Promise<{date:string,tokens:number,requests:number,model:string}[]>} one entry per date and model
  */
-export async function importFiles(files, provider, year) {
+export async function importFiles(
+  files,
+  provider,
+  year,
+  { lenient = false } = {},
+) {
   if (!PROVIDERS.includes(provider))
     throw new Error(`Unknown provider "${provider}".`);
   const wanted = String(year);
@@ -365,8 +375,16 @@ export async function importFiles(files, provider, year) {
   const records = [];
   for (const file of list) {
     try {
-      parseFile(file.name ?? "", await file.text(), provider, seen, records);
+      parseFile(
+        file.name ?? "",
+        await file.text(),
+        provider,
+        seen,
+        records,
+        lenient,
+      );
     } catch (error) {
+      if (lenient) continue;
       throw new Error(
         `Could not import "${file.name ?? "file"}": ${error.message}.`,
         { cause: error },
@@ -395,4 +413,37 @@ export async function importFiles(files, provider, year) {
   return [...totals.values()].sort(
     (a, b) => a.date.localeCompare(b.date) || a.model.localeCompare(b.model),
   );
+}
+
+// Which tool wrote a file found in a chosen folder, judged by its name.
+function logOwner(name) {
+  if (/^rollout-.*\.jsonl$/.test(name)) return "codex-local";
+  if (/^session-.*\.jsonl?$/.test(name)) return "gemini-local";
+  if (name.endsWith(".jsonl")) return "claude-local";
+}
+
+// Sorts a whole folder such as ~/.claude into sources: { "claude-local": rows, ... }
+export async function importFolder(files, year) {
+  const groups = {};
+  let compressed = 0;
+  for (const file of files) {
+    if (/^rollout-.*\.jsonl\.zst$/.test(file.name)) compressed++;
+    const id = logOwner(file.name);
+    // Files untouched since before the year cannot contain it.
+    if (id && !(file.lastModified < Date.UTC(year, 0, 1) - 86400000))
+      (groups[id] ??= []).push(file);
+  }
+  const data = {};
+  for (const [id, group] of Object.entries(groups)) {
+    try {
+      data[id] = await importFiles(group, id, year, { lenient: true });
+    } catch {
+      // Nothing usable from this tool.
+    }
+  }
+  if (!Object.keys(data).length)
+    throw new Error(
+      `No ${year} usage found in that folder. Choose .claude, .codex or .gemini in your home folder.`,
+    );
+  return { data, compressed };
 }
