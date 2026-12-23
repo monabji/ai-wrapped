@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Glyph } from "./terminal";
+import { Glyph, isAnimated } from "./terminal";
 import { compact } from "./stats";
 
 const site = "https://tokenflex.codes";
@@ -50,7 +50,16 @@ export function postText(s, visible) {
 }
 
 // `design` identifies the card's current look, so an unchanged card is rendered once.
-export function ShareActions({ card, design, s, visible, size, setSize }) {
+export function ShareActions({
+  card,
+  design,
+  s,
+  visible,
+  size,
+  setSize,
+  scene,
+  color,
+}) {
   const [busy, setBusy] = useState(false),
     [status, setStatus] = useState(null);
   const cached = useRef({});
@@ -61,12 +70,16 @@ export function ShareActions({ card, design, s, visible, size, setSize }) {
     cached.current.file.catch(() => (cached.current = {}));
     return cached.current.file;
   }
-  async function draw() {
+  async function ready() {
     const node = card.current;
     await document.fonts.ready;
     await Promise.all(
       [...node.querySelectorAll("img")].map((img) => img.decode()),
     );
+    return node;
+  }
+  async function draw() {
+    const node = await ready();
     const { toBlob } = await import("html-to-image");
     const blob = await toBlob(node, {
       pixelRatio: 2,
@@ -111,6 +124,20 @@ export function ShareActions({ card, design, s, visible, size, setSize }) {
     run(async () => {
       save(await render());
       setStatus({ text: "Saved to your downloads." });
+    });
+  const downloadGif = () =>
+    run(async () => {
+      setStatus({ text: "Preparing GIF…" });
+      const { renderGif } = await import("./gif");
+      const blob = await renderGif(await ready(), scene, color, (percent) =>
+        setStatus({ text: "Creating GIF… " + percent + "%" }),
+      );
+      save(
+        new File([blob], "ai-wrapped-" + s.year + "-" + size + ".gif", {
+          type: "image/gif",
+        }),
+      );
+      setStatus({ text: "GIF saved to your downloads." });
     });
   const copyImage = () =>
     run(async () => {
@@ -168,8 +195,14 @@ export function ShareActions({ card, design, s, visible, size, setSize }) {
     <div className="shareActions">
       <button className="primary" disabled={busy} onClick={download}>
         <Glyph>{"↓"}</Glyph>
-        {busy ? "Preparing…" : "Download PNG"}
+        Download PNG
       </button>
+      {isAnimated(scene) && (
+        <button disabled={busy} onClick={downloadGif}>
+          <Glyph>{"↓"}</Glyph>
+          Download GIF
+        </button>
+      )}
       <button disabled={busy} onClick={postToX}>
         <XLogo />
         Post to X
@@ -178,7 +211,11 @@ export function ShareActions({ card, design, s, visible, size, setSize }) {
         <InstagramLogo />
         Post to Instagram
       </button>
-      <button disabled={busy} onClick={copyImage}>
+      <button
+        className={isAnimated(scene) ? "fullRow" : undefined}
+        disabled={busy}
+        onClick={copyImage}
+      >
         <Glyph>{"❐"}</Glyph>
         Copy image
       </button>

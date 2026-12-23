@@ -751,6 +751,8 @@ function Editor({ mode, s, config, update, close, filter, addUsage }) {
           ) : (
             <ShareActions
               card={card}
+              scene={scene}
+              color={color}
               design={
                 size +
                 JSON.stringify([{ ...config, size: undefined }, mode, filter])

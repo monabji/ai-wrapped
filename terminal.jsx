@@ -72,52 +72,56 @@ export function Glyph({ children }) {
 // Shown as stills at the moment each one looks best (seconds in).
 const stillAt = 5;
 
+export function artifactRenderer(canvas, scene, color) {
+  const ctx = canvas.getContext("2d");
+  const render = artworks[scene]();
+  const stars = starfield({ stars: 50, speed: 0.14 });
+  const [first, ...rest] = render(2).split("\n");
+  const cw = Math.min(
+    canvas.width / first.length,
+    canvas.height / ((rest.length + 1) * 1.65),
+  );
+  const ch = cw * 1.65;
+  const left = (canvas.width - first.length * cw) / 2;
+  return (t) => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.font = "600 " + cw * 1.65 + "px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    function paint(text, x0, y0, dx, dy, sky) {
+      text.split("\n").forEach((line, y) =>
+        [...line].forEach((c, x) => {
+          if (c === " " || (sky && Math.hypot((x - 32) / 28, (y - 12) / 9) < 1))
+            return;
+          ctx.fillStyle = sky ? "#aaa9b7" : c === "@" ? "#ffedd6" : color;
+          ctx.globalAlpha = sky ? 0.55 : ".,:".includes(c) ? 0.7 : 1;
+          ctx.fillText(c, x0 + (x + 0.5) * dx, y0 + (y + 0.5) * dy);
+        }),
+      );
+    }
+    if (["planet", "black-hole"].includes(scene))
+      paint(stars(t), 0, 0, canvas.width / 64, canvas.height / 24, true);
+    paint(
+      render(t),
+      left,
+      (canvas.height - ch * (rest.length + 1)) / 2,
+      cw,
+      ch,
+      false,
+    );
+  };
+}
+
 export function Artifact({ scene, color, live, thumb }) {
   const ref = useRef();
   const frame = useRef(isAnimated(scene) ? 2 : stillAt);
   useLayoutEffect(() => {
-    const canvas = ref.current,
-      ctx = canvas.getContext("2d");
-    const render = artworks[scene]();
-    const stars = starfield({ stars: 50, speed: 0.14 });
-    const [first, ...rest] = render(2).split("\n");
-    const cw = Math.min(
-      canvas.width / first.length,
-      canvas.height / ((rest.length + 1) * 1.65),
-    );
-    const ch = cw * 1.65;
-    const left = (canvas.width - first.length * cw) / 2;
+    const canvas = ref.current;
+    const paint = artifactRenderer(canvas, scene, color);
     const start = performance.now() - frame.current * 1000;
     const draw = (t) => {
       frame.current = t;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.font = "600 " + cw * 1.65 + "px monospace";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      function paint(text, x0, y0, dx, dy, sky) {
-        text.split("\n").forEach((line, y) =>
-          [...line].forEach((c, x) => {
-            if (
-              c === " " ||
-              (sky && Math.hypot((x - 32) / 28, (y - 12) / 9) < 1)
-            )
-              return;
-            ctx.fillStyle = sky ? "#aaa9b7" : c === "@" ? "#ffedd6" : color;
-            ctx.globalAlpha = sky ? 0.55 : ".,:".includes(c) ? 0.7 : 1;
-            ctx.fillText(c, x0 + (x + 0.5) * dx, y0 + (y + 0.5) * dy);
-          }),
-        );
-      }
-      if (["planet", "black-hole"].includes(scene))
-        paint(stars(t), 0, 0, canvas.width / 64, canvas.height / 24, true);
-      paint(
-        render(t),
-        left,
-        (canvas.height - ch * (rest.length + 1)) / 2,
-        cw,
-        ch,
-        false,
-      );
+      paint(t);
     };
     draw(frame.current);
     if (!live || !isAnimated(scene)) return;
