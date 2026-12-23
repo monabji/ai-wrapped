@@ -1,27 +1,31 @@
 # AI Wrapped
 
-A local dashboard with a daily activity calendar, monthly line and bar charts, provider and model shares, streaks and an editable 1080 × 1920 PNG. The terminal interface uses [ascii.rest](https://ascii.rest) banners, dividers and animated pieces. Usage charts render character traces and shaded block glyphs from the selected data.
+A local dashboard with a daily activity calendar, monthly line and bar charts, provider and model shares, streaks and an editable PNG card in three sizes. The terminal interface uses [ascii.rest](https://ascii.rest) banners, dividers and animated pieces. Usage charts render character traces and shaded block glyphs from the selected data.
 
 ## Run locally
 
 Use Node 22.15+ with npm. Run `npm ci`, then `npm run dev`. Open the loopback address printed by Vite. For the compiled version run `npm run build` followed by `npm start`. Both commands enable local scans. Run `npx vite` instead to leave local scans disabled. Serve this on your own machine only. Do not expose the dev or preview server over a tunnel.
 
-AI Wrapped covers 2026 only. Connect or import a source to see the dashboard and export a card. Reconnecting replaces only the chosen account for that provider and year. Remove a saved source from **Manage providers**. Use the monthly chart selector to change the bar metric. **Customize** controls the caption, color and included stats. **Export card** downloads the current design.
+AI Wrapped covers 2026 only. Connect or import a source to see the dashboard and export a card. Reconnecting replaces only the chosen account for that provider and year. Remove a saved source from **Manage providers**. Use the monthly chart selector to change the bar metric. **Customize** and **Share card** open the card, with its size, caption, color, included stats and share buttons.
 
 ## Sources
 
-| Provider | Connection |
-| --- | --- |
-| Claude Code | Read local project logs or import JSONL |
-| Codex | Read local sessions and archived sessions, including compressed logs, or import rollout JSONL |
-| OpenCode | Read the local SQLite database or import session JSON |
-| Cursor | Team admin API key or usage CSV |
-| OpenAI | Organization admin key for completions usage |
-| Anthropic | Organization admin key for message usage |
-| Grok | xAI team management key for API billing analytics |
-| Other | CSV, JSON or JSONL with usage records |
+| Provider    | Connection                                                                                    |
+| ----------- | --------------------------------------------------------------------------------------------- |
+| Claude Code | Read local project logs or import JSONL                                                       |
+| Codex       | Read local sessions and archived sessions, including compressed logs, or import rollout JSONL |
+| OpenCode    | Read the local SQLite database or import session JSON                                         |
+| Cursor      | Team admin API key or usage CSV                                                               |
+| OpenAI      | Organization admin key for completions usage                                                  |
+| Anthropic   | Organization admin key for message usage                                                      |
+| Grok        | xAI team management key for API billing analytics                                             |
+| Other       | CSV, JSON or JSONL with usage records                                                         |
 
 These connectors do not log in to personal chat subscriptions. API results may cover an entire organization and depend on access and retention. Avoid counting the same requests in both local logs and API totals. The API adapters are tested against fixtures. Live response formats can change.
+
+### Older Claude Code history
+
+Claude Code deletes transcripts after 30 days unless `cleanupPeriodDays` is raised in `~/.claude/settings.json`. For days without transcripts, the connector and **Choose folder** use the daily model totals in `~/.claude/stats-cache.json`. Claude Code writes that file when its `/usage` Stats tab is opened, so days deleted before then are lost. The file can overcount. With at least three days present in both places, the older days are scaled to match the transcripts, otherwise they are used as they are. Either way they are estimates and have no request counts or time bands.
 
 ### Multiple accounts
 
@@ -46,13 +50,19 @@ Run `npm test` for fixture tests. Run `npm run smoke` for a Chromium check of fi
 
 The dashboard, connection dialog and share card use SVG provider logos from LobeHub Icons under the [MIT license](public/icons-license.txt).
 
+## Sharing a card
+
+Cards come as Post (1080 × 1350), Wide (1600 × 900) and Story (1080 × 1920). Neither X nor Instagram lets a website attach an image to a post. On a computer **Post to X** copies the image and opens a prefilled post to paste it into, and **Post to Instagram** downloads the card and opens Instagram. On phones both open the share sheet with the image attached. The prefilled text only mentions numbers shown on the card. Wide cards switch to Post for Instagram.
+
+The start page shows an example card built from made-up numbers in `sample.js`. It is replaced by your own card once usage is connected. Phones get **Send to my laptop** instead of the terminal command.
+
 ## Personalizing a card
 
 Choose the first and last month separately for Activity and Monthly usage, either on the dashboard or in Customize. Both endpoints are inclusive. The activity calendar uses square cells and keeps the year's color scale. The monthly chart defaults to a line and can switch to bars. Select January and December to reset either range.
 
 The summary, provider shares and top three models cover the selected year and provider filter. Model rankings combine matching model names across providers. Each percentage uses all tokens in the selection, including those outside the top three.
 
-Customize offers 53 framed scenes for the dashboard and vertical export. Aurora Fjord with a blue accent is the default. Pick one of 15 accent colors, or tick Match wallpaper to follow the scene. Choose Planet, Galaxy, Rocket, Lighthouse or one of the other line-art scenes for live ASCII animation. Use the arrows under the scene to switch, or pause the animation. The dashboard respects reduced motion. The card uses a fixed frame. The original sunset and live scenes use the accent color. The 28 multicolor scenes are stills from [ascii.rest](https://ascii.rest/) by bas3line under the [MIT license](public/ascii-rest-license.txt). The twelve pieces from City skyline to Julia set are line-art stills. Run `npm run scenes` with Chromium to regenerate the images locally, with ASCII_SRC pointing to a checkout of github.com/bas3line/ascii for scenes not yet on npm. The Tagline ideas menu includes usage-based suggestions and editable captions.
+**Customize your card** works before you add any usage: it opens the example card, and your design is saved in this browser. Customize offers 53 framed scenes for the dashboard and vertical export. Aurora Fjord is the default. The accent color follows the wallpaper until you pick one of the 15 accent colors. Tick Match wallpaper to follow it again. Choose Planet, Galaxy, Rocket, Lighthouse or one of the other line-art scenes for live ASCII animation. Use the arrows under the scene to switch, or pause the animation. The dashboard respects reduced motion. The card uses a fixed frame. The original sunset and live scenes use the accent color. The 28 multicolor scenes are stills from [ascii.rest](https://ascii.rest/) by bas3line under the [MIT license](public/ascii-rest-license.txt). The twelve pieces from City skyline to Julia set are line-art stills. Run `npm run scenes` with Chromium to regenerate the images locally, with ASCII_SRC pointing to a checkout of github.com/bas3line/ascii for scenes not yet on npm. The Tagline ideas menu includes usage-based suggestions and editable captions.
 
 ## Reading the highlights
 

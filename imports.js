@@ -3,6 +3,7 @@ import Papa from "papaparse";
 
 import { sources } from "./stats.js";
 import { geminiUsage } from "./gemini.js";
+import { cachedClaudeDays } from "./claude-stats.js";
 const PROVIDERS = Object.keys(sources);
 function collectGemini(entry, seen) {
   const m = geminiUsage(entry);
@@ -439,6 +440,25 @@ export async function importFolder(files, year) {
       data[id] = await importFiles(group, id, year, { lenient: true });
     } catch {
       // Nothing usable from this tool.
+    }
+  }
+  const stats = files.find((file) => file.name === "stats-cache.json");
+  if (stats) {
+    const rows = data["claude-local"] ?? [];
+    const known = new Map();
+    for (const { date, tokens } of rows)
+      known.set(date, (known.get(date) ?? 0) + tokens);
+    try {
+      const older = cachedClaudeDays(
+        JSON.parse(await stats.text()),
+        known,
+      ).filter((row) => row.date.startsWith(`${year}-`));
+      if (older.length)
+        data["claude-local"] = [...older, ...rows].sort((a, b) =>
+          a.date.localeCompare(b.date),
+        );
+    } catch {
+      // Unreadable stats leave the transcripts as they are.
     }
   }
   if (!Object.keys(data).length)

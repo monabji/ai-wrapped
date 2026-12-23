@@ -88,6 +88,17 @@ async function run() {
     console.log(
       "\nNode 22.15 or newer also reads OpenCode and compressed Codex logs.",
     );
+  const claude = data["claude-local"];
+  const filled = new Set(claude?.filter((r) => r.estimated).map((r) => r.date))
+    .size;
+  if (filled)
+    console.log(
+      `\nClaude Code had deleted the logs for ${filled} of these days. Their totals are estimates from its saved stats.`,
+    );
+  else if (claude && Date.now() - Date.parse(claude[0].date) < 35 * 86400000)
+    console.log(
+      `\nClaude Code usage starts on ${claude[0].date}. It deletes logs after 30 days by default, so anything older is missing.`,
+    );
   if (!Object.keys(data).length) throw Error(`No ${year} usage found.`);
 
   const link = origin + "/" + (await encodeHandoff(data));

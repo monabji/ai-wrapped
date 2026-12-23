@@ -71,6 +71,35 @@ test("folder import sorts files by tool and skips broken lines", async () => {
   await assert.rejects(importFolder([file("a.txt", "")], 2026), /No 2026/);
 });
 
+test("folder import adds Claude days whose transcripts are gone", async () => {
+  const file = (name, text) => ({
+    name,
+    lastModified: Date.UTC(2026, 5),
+    text: async () => text,
+  });
+  const stats = {
+    dailyModelTokens: [
+      { date: "2025-12-31", tokensByModel: { "claude-x": 5 } },
+      { date: "2026-01-05", tokensByModel: { "claude-x": 70 } },
+      { date: "2026-02-10", tokensByModel: { "claude-x": 999 } },
+    ],
+  };
+  const { data } = await importFolder(
+    [
+      file("s.jsonl", claude("1", 10)),
+      file("stats-cache.json", JSON.stringify(stats)),
+    ],
+    2026,
+  );
+  assert.deepEqual(
+    data["claude-local"].map((r) => [r.date, r.tokens]),
+    [
+      ["2026-01-05", 70],
+      ["2026-02-10", 10],
+    ],
+  );
+});
+
 test("connector prints a link when there is no browser", async () => {
   const home = await mkdtemp(join(tmpdir(), "connect-"));
   try {

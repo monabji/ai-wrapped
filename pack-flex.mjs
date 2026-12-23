@@ -7,6 +7,7 @@ await mkdir(dir, { recursive: true });
 for (const file of [
   "flex.mjs",
   "gemini.js",
+  "claude-stats.js",
   "server.mjs",
   "imports.js",
   "stats.js",

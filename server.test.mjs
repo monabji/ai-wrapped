@@ -234,6 +234,67 @@ test("claude: counts each response once", async () => {
   assert.doesNotMatch(text, /private/);
 });
 
+test("claude: fills deleted days from saved stats", async () => {
+  const root = join(home, ".claude-old");
+  await mkdir(join(root, "projects/p"), { recursive: true });
+  const day = (date, tokens) => ({
+    date,
+    tokensByModel: { "claude-old": tokens },
+  });
+  // Every overlapping day is counted twice in the stats, so older days are halved.
+  await writeFile(
+    join(root, "projects/p/a.jsonl"),
+    lines(
+      ...[1, 2, 3].map((n) => ({
+        type: "assistant",
+        timestamp: `2026-05-0${n}T12:00:00Z`,
+        requestId: "r",
+        message: {
+          id: "old" + n,
+          model: "claude-old",
+          usage: { input_tokens: 100 },
+        },
+      })),
+    ),
+  );
+  const stats = JSON.stringify({
+    version: 5,
+    dailyModelTokens: [
+      day("2025-12-31", 10),
+      day("2026-01-10", 400),
+      day("2026-05-01", 200),
+      day("2026-05-02", 200),
+      day("2026-05-03", 200),
+      { date: "bad", tokensByModel: null },
+    ],
+  });
+  await writeFile(join(root, "stats-cache.json"), stats);
+  try {
+    const old = async () =>
+      (await scanHistory("claude-local", 2026)).filter(
+        (r) => r.model === "claude-old",
+      );
+    const rows = await old();
+    assert.deepEqual(
+      rows.map((r) => [r.date, r.tokens]),
+      [
+        ["2026-01-10", 200],
+        ["2026-05-01", 100],
+        ["2026-05-02", 100],
+        ["2026-05-03", 100],
+      ],
+    );
+    assert.deepEqual(
+      rows.map((r) => r.estimated),
+      [true, undefined, undefined, undefined],
+    );
+    await writeFile(join(root, "stats-cache.json"), "broken");
+    assert.equal((await old()).length, 3);
+  } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
 test("opencode: merges both message tables", async () => {
   assert.equal(
     (await post({ provider: "opencode-local", year: 2026 })).status,

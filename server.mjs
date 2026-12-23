@@ -1,3 +1,4 @@
+import { cachedClaudeDays } from "./claude-stats.js";
 import { wrappedYear } from "./stats.js";
 // Usage API middleware: node builtins only. Never logs keys, prompts or upstream bodies.
 import { createReadStream } from "node:fs";
@@ -32,7 +33,7 @@ const localDate = (ms) => {
 function rowSet(year) {
   const rows = new Map();
   return {
-    add(date, model, tokens, requests, localTime) {
+    add(date, model, tokens, requests, localTime, estimated) {
       if (!date.startsWith(`${year}-`) || (!tokens && !requests)) return;
       model = String(model || "unknown");
       const key = `${date}\0${model}`;
@@ -43,6 +44,7 @@ function rowSet(year) {
         row.timeBands ??= [0, 0, 0, 0];
         row.timeBands[Math.floor(new Date(localTime).getHours() / 6)] += tokens;
       }
+      if (estimated) row.estimated = true;
       rows.set(key, row);
     },
     list: () =>
@@ -593,21 +595,39 @@ async function claudeLocal({ rows }) {
     )),
     join(homedir(), ".config", "claude"),
   ];
-  const files = await logFiles(
-    roots.map((root) => join(root, "projects")),
-    /\.jsonl$/,
-  );
-  if (!files.length)
+  const all = new Map();
+  const cached = new Map(); // copied account folders hold the same days
+  for (const root of new Set(roots)) {
+    const files = await logFiles([join(root, "projects")], /\.jsonl$/);
+    const own = new Map();
+    for (const messages of await parseAll(files, parseClaude))
+      for (const [key, value] of messages) keepLargest(own, key, value);
+    const known = new Map();
+    for (const [key, m] of own) {
+      const date = localDate(m.time);
+      known.set(date, (known.get(date) ?? 0) + m.tokens);
+      keepLargest(all, key, m);
+    }
+    let stats;
+    try {
+      stats = JSON.parse(
+        await readFile(join(root, "stats-cache.json"), "utf8"),
+      );
+    } catch {
+      continue; // missing or unreadable
+    }
+    for (const row of cachedClaudeDays(stats, known))
+      cached.set([row.date, row.model, row.tokens].join(), row);
+  }
+  if (!all.size && !cached.size)
     throw new HttpError(
       404,
       "No Claude Code logs were found on this computer.",
     );
-  const all = new Map();
-  for (const messages of await parseAll(files, parseClaude)) {
-    for (const [key, value] of messages) keepLargest(all, key, value);
-  }
   for (const m of all.values())
     rows.add(localDate(m.time), m.model, m.tokens, 1, m.time);
+  for (const { date, model, tokens } of cached.values())
+    rows.add(date, model, tokens, 0, undefined, true);
 }
 
 async function opencodeLocal({ year, rows }) {
