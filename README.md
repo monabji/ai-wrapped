@@ -42,6 +42,12 @@ date,model,tokens,requests
 
 Local scans use the device timezone. API data and imported timestamps use UTC. Activity counts distinct days with recorded usage. The longest streak counts consecutive days within the selected year. Requests can represent model events, including multiple calls per user prompt. Legacy Anthropic reports lack request counts, so combined request totals can be partial. Token accounting, including cache treatment, varies by provider.
 
+## Analytics dashboard
+
+`npm run analytics` opens a private dashboard at http://127.0.0.1:4747 with image exports, visitors, connect command runs, speed and robot traffic for tokenflex.codes. It listens on this computer only and reads Cloudflare with your `wrangler login` (or `CLOUDFLARE_API_TOKEN`).
+
+The public site counts image exports through `worker.js`, which stores the time, the button used, the card size and whether this browser exported before. It stores no IP address, identifier or usage data. Before that counter is deployed, the dashboard estimates exports from how many devices downloaded the image maker script.
+
 ## Privacy and testing
 
 File imports run in the browser. Local scans run on the local Node server after you choose a source. Admin keys pass through the server to the chosen provider for that sync and are not persisted. The browser stores daily model aggregates in local storage for this origin. Clear site data to remove all saved years. Review card contents before sharing.
@@ -62,7 +68,7 @@ Choose the first and last month separately for Activity and Monthly usage, eithe
 
 The summary, provider shares and top three models cover the selected year and provider filter. Model rankings combine matching model names across providers. Each percentage uses all tokens in the selection, including those outside the top three.
 
-**Customize your card** prompts you to connect or import usage first. Your design is saved in this browser. Customize offers 53 framed scenes for the dashboard and vertical export. Aurora Fjord is the default. The accent color follows the wallpaper until you pick one of the 15 accent colors. Tick Match wallpaper to follow it again. Choose Planet, Galaxy, Rocket, Lighthouse or one of the other line-art scenes for live ASCII animation. Use the arrows under the scene to switch, or pause the animation. The dashboard respects reduced motion. PNG uses a fixed frame. For animated scenes, **Download GIF** saves a three-second loop at the selected Post, Wide or Story resolution. The original sunset and live scenes use the accent color. The 28 multicolor scenes are stills from [ascii.rest](https://ascii.rest/) by bas3line under the [MIT license](public/ascii-rest-license.txt). The twelve pieces from City skyline to Julia set are line-art stills. Run `npm run scenes` with Chromium to regenerate the images locally, with ASCII_SRC pointing to a checkout of github.com/bas3line/ascii for scenes not yet on npm. The Tagline ideas menu includes usage-based suggestions and editable captions.
+**Customize your card** prompts you to connect or import usage first. Your design is saved in this browser. Customize offers 87 framed scenes, in a Color and a Monochrome tab, for the dashboard and vertical export. Aurora Fjord is the default. The accent color follows the wallpaper until you pick one of the 15 accent colors. Tick Match wallpaper to follow it again. Choose Planet, Galaxy, Rocket, Lighthouse or one of the other line-art scenes for live ASCII animation. Use the arrows under the scene to switch, or pause the animation. The dashboard respects reduced motion. PNG uses a fixed frame. Every scene except the original Sunset is animated, and **Download GIF** saves 12 seconds that start from that frame, at the selected Post, Wide or Story resolution. The original sunset and live scenes use the accent color. The two Clawd scenes are drawn in `clawdScenes.js`. The other 34 color scenes come from [ascii.rest](https://ascii.rest/) by bas3line under the [MIT license](public/ascii-rest-license.txt). Each has a saved still, and its animation is fetched when it plays. Scenes newer than the npm release are copied unchanged into `vendor/ascii.rest`. Run `npm run scenes` with Chromium to draw missing stills, or `npm run scenes -- edge-orbit` to redraw one. The Tagline ideas menu includes usage-based suggestions and editable captions.
 
 ## Reading the highlights
 
@@ -72,13 +78,13 @@ New local scans also aggregate tokens into four six-hour intervals in device tim
 
 ## Static hosting
 
-Run `npm run build:public` and upload only the contents of `dist/hosted` to your static host. For Cloudflare Pages Direct Upload, zip those contents with index.html at the archive root. Rebuild after local builds, which reset dist. This variant accepts user-selected files in the browser, omits API key forms and server-side scans, and prints tokenflex.codes in the footer on exported cards. No backend or secrets are required. Keep third-party scripts away from pages that process private files.
+Run `npm run build:public` and upload only the contents of `dist/hosted` to your static host. For Cloudflare Pages Direct Upload, zip those contents with index.html at the archive root. Rebuild after local builds, which reset dist. This variant accepts user-selected files in the browser, omits API key forms and server-side scans, and prints tokenflex.codes in the footer on exported cards. No secrets are required. The only server code is the export counter. Keep third-party scripts away from pages that process private files.
 
 ### One-command connect
 
 The hosted page shows one command to copy: `curl -fsSL https://tokenflex.codes/connect.mjs | node --input-type=module` (`irm` instead of `curl` on Windows). It scans Claude Code, Codex, Gemini CLI and OpenCode, then opens the site with the results loaded. Untick tools on the page to leave them out, or add `- claude codex` by hand. Totals per day and model travel in the URL fragment, which browsers do not send to the host, and the page removes it on arrival. Over SSH the command prints the link instead. Node 18+ works. Node 22.15+ is needed for compressed Codex logs and OpenCode. **Choose folder** is the alternative without Node: it reads `.claude`, `.codex` or `.gemini` in the browser and skips compressed logs. Forked Codex sessions are only de-duplicated exactly by the command.
 
-`npm run build:public` bundles `connect.mjs` into `dist/hosted`. On an origin other than tokenflex.codes the page adds its address to the command. When running locally, **Connect everything** does the same with one click.
+`npm run build:public` bundles `connect.mjs` into `dist/hosted`. On an origin other than tokenflex.codes the page adds its address to the command. When running locally, **Connect everything** does the same with one click, and the command is shown below it. The command needs `npm run build:public` to have run once.
 
 ## AI Wrapped agent export
 

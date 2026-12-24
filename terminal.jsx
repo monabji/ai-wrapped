@@ -26,8 +26,36 @@ import vinyl from "ascii.rest/pieces/vinyl";
 import butterfly from "ascii.rest/pieces/butterfly";
 import juliaSet from "ascii.rest/pieces/julia-set";
 import starfield from "ascii.rest/pieces/starfield";
+import aquarium from "ascii.rest/pieces/aquarium";
+import cherryBlossom from "ascii.rest/pieces/cherry-blossom";
+import windmill from "ascii.rest/pieces/windmill";
+import train from "ascii.rest/pieces/train";
+import snowfall from "ascii.rest/pieces/snowfall";
+import fireflies from "ascii.rest/pieces/fireflies";
+import fireworks from "ascii.rest/pieces/fireworks";
+import lightning from "ascii.rest/pieces/lightning";
+import rain from "ascii.rest/pieces/rain";
+import sunrise from "ascii.rest/pieces/sunrise";
+import seaSwell from "ascii.rest/pieces/sea-swell";
+import ruledMountains from "ascii.rest/pieces/ruled-mountains";
+import whale from "ascii.rest/pieces/whale";
+import jellyfish from "ascii.rest/pieces/jellyfish";
+import fox from "ascii.rest/pieces/fox";
+import kite from "ascii.rest/pieces/kite";
+import coffee from "ascii.rest/pieces/coffee";
+import candle from "ascii.rest/pieces/candle";
+import lavaLamp from "ascii.rest/pieces/lava-lamp";
+import hourglass from "ascii.rest/pieces/hourglass";
+import donut from "ascii.rest/pieces/donut";
+import heart from "ascii.rest/pieces/heart";
+import dnaHelix from "ascii.rest/pieces/dna-helix";
+import tesseract from "ascii.rest/pieces/tesseract";
+import doomFire from "ascii.rest/pieces/doom-fire";
+import matrixRain from "ascii.rest/pieces/matrix-rain";
+import { isColor, stillAt } from "./scenes";
+import { colorRenderer } from "./colorScenes";
 
-const animated = {
+export const artworks = {
   planet,
   bonsai,
   "black-hole": blackHole,
@@ -40,9 +68,6 @@ const animated = {
   rocket,
   "torus-knot": torusKnot,
   lighthouse,
-};
-export const artworks = {
-  ...animated,
   skyline: skyline,
   earth: earth,
   "moon-phases": moonPhases,
@@ -55,8 +80,35 @@ export const artworks = {
   vinyl: vinyl,
   butterfly: butterfly,
   "julia-set": juliaSet,
+  aquarium,
+  "cherry-blossom": cherryBlossom,
+  windmill,
+  train,
+  snowfall,
+  fireflies,
+  fireworks,
+  lightning,
+  rain,
+  sunrise,
+  "sea-swell": seaSwell,
+  "ruled-mountains": ruledMountains,
+  whale,
+  jellyfish,
+  fox,
+  kite,
+  coffee,
+  candle,
+  "lava-lamp": lavaLamp,
+  hourglass,
+  donut,
+  heart,
+  "dna-helix": dnaHelix,
+  tesseract,
+  "doom-fire": doomFire,
+  "matrix-rain": matrixRain,
 };
-export const isAnimated = (scene) => Object.hasOwn(animated, scene);
+export const isAnimated = (scene) =>
+  isColor(scene) || Object.hasOwn(artworks, scene);
 const ornaments = dividers({ width: 41 })(0).split("\n");
 export function Rule({ index = 11 }) {
   return (
@@ -69,11 +121,15 @@ export function Glyph({ children }) {
   return <span className="glyph" aria-hidden="true" data-symbol={children} />;
 }
 
-// Shown as stills at the moment each one looks best (seconds in).
-const stillAt = 5;
-export const gifFrames = 30;
+export const gifFrames = 120;
 export const gifDelay = 100;
-export const gifTime = (index) => 2 + ((index % gifFrames) * gifDelay) / 1000;
+export const gifTime = (scene, index) =>
+  stillAt(scene) + ((index % gifFrames) * gifDelay) / 1000;
+
+export const sceneRenderer = async (canvas, scene, color) =>
+  isColor(scene)
+    ? colorRenderer(canvas, scene)
+    : artifactRenderer(canvas, scene, color);
 
 export function artifactRenderer(canvas, scene, color) {
   const ctx = canvas.getContext("2d");
@@ -115,36 +171,27 @@ export function artifactRenderer(canvas, scene, color) {
   };
 }
 
+// Draws at the GIF's own pace. The editor previews exactly the frames it will export.
+function play(canvas, scene, live, from, draw) {
+  const start = performance.now() - from * 1000;
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  let index = 0;
+  const timer = setInterval(() => {
+    if (document.hidden || canvas.getBoundingClientRect().bottom <= 0) return;
+    if (live === "preview") draw(gifTime(scene, ++index));
+    else if (!motion.matches) draw((performance.now() - start) / 1000);
+  }, gifDelay);
+  return () => clearInterval(timer);
+}
+
 export function Artifact({ scene, color, live, thumb }) {
   const ref = useRef();
-  const frame = useRef(isAnimated(scene) ? gifTime(0) : stillAt);
-  const previewIndex = useRef(0);
+  const frame = useRef(stillAt(scene));
   useLayoutEffect(() => {
-    const canvas = ref.current;
-    const paint = artifactRenderer(canvas, scene, color);
-    const start = performance.now() - frame.current * 1000;
-    const draw = (t) => {
-      frame.current = t;
-      paint(t);
-    };
+    const paint = artifactRenderer(ref.current, scene, color);
+    const draw = (t) => paint((frame.current = t));
     draw(frame.current);
-    if (!live || !isAnimated(scene)) return;
-    const preview = live === "preview";
-    const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    const timer = setInterval(() => {
-      if (
-        (preview || !motion.matches) &&
-        !document.hidden &&
-        canvas.getBoundingClientRect().bottom > 0
-      ) {
-        draw(
-          preview
-            ? gifTime(++previewIndex.current)
-            : (performance.now() - start) / 1000,
-        );
-      }
-    }, gifDelay);
-    return () => clearInterval(timer);
+    if (live) return play(ref.current, scene, live, frame.current, draw);
   }, [scene, color, live]);
   return (
     <canvas
@@ -154,6 +201,30 @@ export function Artifact({ scene, color, live, thumb }) {
       height={thumb ? 150 : 600}
     />
   );
+}
+
+// Lies over the saved still and stays clear until its first frame is drawn.
+export function ColorScene({ scene, live }) {
+  const ref = useRef();
+  const frame = useRef(stillAt(scene));
+  useLayoutEffect(() => {
+    if (!live) return;
+    let stop;
+    let closed = false;
+    colorRenderer(ref.current, scene).then(
+      (paint) => {
+        if (closed) return;
+        const draw = (t) => paint((frame.current = t));
+        stop = play(ref.current, scene, live, frame.current, draw);
+      },
+      () => {}, // Offline: the still remains.
+    );
+    return () => {
+      closed = true;
+      stop?.();
+    };
+  }, [scene, live]);
+  return <canvas className="overlay" aria-hidden="true" ref={ref} />;
 }
 
 export function Title() {

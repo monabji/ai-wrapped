@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef } from "react";
-import { Artifact, artworks, Glyph, Title } from "./terminal";
+import { Artifact, artworks, ColorScene, Glyph, Title } from "./terminal";
 import { Scene } from "./art";
 import { tints } from "./scenes";
 import {
@@ -43,11 +43,14 @@ export function Background({ scene, color, live = false, thumb = false }) {
   return scene === "original" ? (
     <Scene color={color} />
   ) : (
-    <img
-      className="landscape"
-      src={"/scenes/" + (thumb ? "thumb/" : "") + scene + ".webp"}
-      alt=""
-    />
+    <>
+      <img
+        className="landscape"
+        src={"/scenes/" + (thumb ? "thumb/" : "") + scene + ".webp"}
+        alt=""
+      />
+      {!thumb && <ColorScene key={scene} scene={scene} live={live} />}
+    </>
   );
 }
 export function Panorama({ scene, color, live = false }) {

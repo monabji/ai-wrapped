@@ -1,24 +1,12 @@
 // Produce deterministic, offline frames for both the editor and the exported PNG.
-// Scenes newer than the npm release need a checkout of github.com/bas3line/ascii:
-// ASCII_SRC=/path/to/ascii npm run scenes. Without it their saved images are kept.
+// Existing images are kept. Delete one, or name its scene, to draw it again:
+// npm run scenes -- edge-orbit
 import { chromium } from "playwright";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { tints } from "./scenes.js";
-// Moments that look better than the default three seconds in.
-const moments = { "black-prism": 9, "cloud-sea": 9, "snow-train": 9 };
-async function load(id) {
-  try {
-    return await import("ascii.rest/pieces/" + id);
-  } catch (error) {
-    if (!process.env.ASCII_SRC) return null;
-    return import(
-      pathToFileURL(join(process.env.ASCII_SRC, "src/pieces", id + ".ts"))
-    );
-  }
-}
+import { stillAt } from "./scenes.js";
+import { pieces } from "./colorScenes.js";
+const wanted = process.argv.slice(2);
 const browser = await chromium.launch({
   executablePath:
     process.env.CHROMIUM ||
@@ -27,17 +15,20 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage();
   await mkdir("public/scenes/thumb", { recursive: true });
-  for (const id of Object.keys(tints)) {
-    const piece = await load(id);
-    if (!piece) {
-      console.warn("Kept " + id + ": set ASCII_SRC to render it again.");
+  for (const id of Object.keys(pieces)) {
+    if (
+      wanted.length
+        ? !wanted.includes(id)
+        : existsSync("public/scenes/" + id + ".webp")
+    )
+      continue;
+    if (id.startsWith("clawd-")) {
+      console.warn("Kept " + id + ": Clawd scenes only draw in the page.");
       continue;
     }
-    const { meta, default: create } = piece;
+    const { meta, default: create } = await pieces[id]();
     const color = new Uint8Array(meta.cols * meta.rows);
-    const lines = create()(moments[id] ?? meta.still ?? 3, { color }).split(
-      "\n",
-    );
+    const lines = create()(stillAt(id), { color }).split("\n");
     const uris = await page.evaluate(
       ({ lines, color, meta }) => {
         const canvas = document.createElement("canvas"),

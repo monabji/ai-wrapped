@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tokenflex analytics</title>
+<style>
+  :root { color-scheme: dark; --page:#101011; --card:#191919; --line:#2c2c2e; --text:#efefef; --muted:#9c9c9c; --series:#338ced; --good:#0aac23; --warn:#fbb315; --bad:#dc3c3d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--text); font:14px/1.5 system-ui,sans-serif; }
+  main { max-width:1120px; margin:auto; padding:24px 16px 48px; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  h1 { font-size:20px; margin:0; }
+  h2 { font-size:15px; margin:0; }
+  h3 { font-size:13px; margin:28px 0 10px; color:var(--muted); font-weight:600; }
+  p { margin:0; }
+  .muted, .hint { color:var(--muted); }
+  .hint { font-size:12.5px; margin:2px 0 12px; }
+  button { font:inherit; color:var(--muted); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:5px 12px; cursor:pointer; }
+  button[aria-pressed="true"] { color:var(--text); border-color:var(--series); }
+  nav { display:flex; gap:6px; flex-wrap:wrap; }
+  .grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
+  .tiles { grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; min-width:0; }
+  .wide { grid-column:1/-1; }
+  .big { font-size:34px; font-weight:650; line-height:1.15; margin-top:6px; }
+  .hero .big { font-size:56px; }
+  .summary li { margin:4px 0; }
+  .summary ul { margin:8px 0 0; padding-left:18px; }
+  .row { display:grid; grid-template-columns:minmax(0,1fr) 52px; gap:0 10px; align-items:center; margin:7px 0; }
+  .row span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row span:nth-child(2) { text-align:right; font-variant-numeric:tabular-nums; }
+  .row i { grid-column:1/-1; height:6px; background:var(--series); border-radius:0 4px 4px 0; min-width:2px; }
+  .split { display:grid; gap:0 32px; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); margin-top:12px; }
+  .chart { position:relative; margin-top:10px; }
+  .chart svg { display:block; width:100%; height:180px; }
+  .axis { display:flex; justify-content:space-between; color:var(--muted); font-size:12px; }
+  .tip { position:absolute; top:0; transform:translateX(-50%); background:#000; border:1px solid var(--line); border-radius:6px; padding:3px 8px; white-space:nowrap; pointer-events:none; font-size:12px; }
+  .verdict { font-size:12.5px; }
+  .note { border-left:3px solid var(--warn); padding-left:10px; margin-top:12px; }
+  details { margin-top:8px; color:var(--muted); font-size:12.5px; }
+  #error { border-color:var(--bad); margin-bottom:12px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>tokenflex.codes</h1><p class="muted" id="updated">Loading…</p></div>
+    <nav id="ranges" aria-label="Time range"></nav>
+  </header>
+  <div class="card" id="error" role="alert" hidden></div>
+  <div id="app"></div>
+</main>
+<script>
+// Paths and referrers come from strangers, so everything is inserted as text, never as HTML.
+const el = (tag, attrs = {}, ...children) => {
+  const node = document.createElement(tag);
+  Object.assign(node, attrs);
+  node.append(...children.flat().filter((c) => c !== null && c !== false));
+  return node;
+};
+const number = (n) => Math.round(n).toLocaleString("en");
+const plural = (n, one, many = one + "s") => `${number(n)} ${n === 1 ? one : many}`;
+const percent = (part, all) => (all ? Math.round((100 * part) / all) : 0) + "%";
+const total = (rows) => rows.reduce((sum, r) => sum + r[1], 0);
+
+const names = {
+  "": "Direct or unknown", "l.instagram.com": "Instagram", "t.co": "X (Twitter)", "com.linkedin.android": "LinkedIn app",
+  "www.linkedin.com": "LinkedIn", "www.facebook.com": "Facebook", "l.facebook.com": "Facebook",
+  "com.google.android.googlequicksearchbox": "Google app", "www.google.com": "Google",
+  desktop: "Computer", mobile: "Phone", tablet: "Tablet", ChromeMobile: "Chrome (phone)", MobileSafari: "Safari (iPhone)", MacOSX: "macOS",
+};
+const region = new Intl.DisplayNames(["en"], { type: "region" });
+const country = (code) => { try { return region.of(code); } catch { return code || "Unknown"; } };
+const kinds = { png: "Downloaded PNG", gif: "Downloaded GIF", copy: "Copied image", x: "Posted to X", instagram: "Posted to Instagram" };
+const sizes = { post: "Post", wide: "Wide", story: "Story" };
+const codes = {
+  200: "200 · delivered", 204: "204 · received, nothing to send back", 304: "304 · visitor already had it",
+  307: "307 · redirected", 403: "403 · blocked", 404: "404 · page does not exist", 405: "405 · wrong kind of request", 499: "499 · visitor left early",
+};
+
+function card(title, hint, ...body) {
+  return el("section", { className: "card" }, el("h2", {}, title), hint && el("p", { className: "hint" }, hint), ...body);
+}
+function bars(rows, label = (x) => names[x] ?? x) {
+  if (!rows.length) return el("p", { className: "muted" }, "Nothing yet.");
+  const max = Math.max(...rows.map((r) => r[1]), 1);
+  return el("div", {}, rows.slice(0, 8).map(([key, n]) => {
+    const fill = el("i");
+    fill.style.width = (100 * n) / max + "%";
+    const name = String(label(key));
+    return el("div", { className: "row" }, el("span", { title: name }, name), el("span", {}, number(n)), fill);
+  }));
+}
+const tile = (title, value, hint) => card(title, null, el("p", { className: "big" }, value), el("p", { className: "hint" }, hint));
+
+// Cloudflare and the counter report per hour in UTC. Group by local hour or day.
+function buckets(rows, range) {
+  const daily = range !== "24h", count = { "24h": 24, "7d": 7, "30d": 30 }[range];
+  const key = (d) => { const x = new Date(d); daily ? x.setHours(0, 0, 0, 0) : x.setMinutes(0, 0, 0); return x.getTime(); };
+  const out = new Map();
+  for (let i = count - 1; i >= 0; i--) {
+    const d = new Date();
+    daily ? d.setDate(d.getDate() - i) : d.setHours(d.getHours() - i);
+    out.set(key(d), 0);
+  }
+  for (const [time, n] of rows) if (out.has(key(time))) out.set(key(time), out.get(key(time)) + n);
+  const format = daily ? { month: "short", day: "numeric" } : { hour: "numeric" };
+  return [...out].map(([t, n]) => [new Date(t).toLocaleString("en", format), n]);
+}
+function chart(data, unit) {
+  const max = Math.max(...data.map((d) => d[1]), 1), w = 1000, h = 180, step = w / data.length, width = Math.max(step - 4, 2);
+  const svg = (tag, attrs) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+  const root = svg("svg", { viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: "none", role: "img", "aria-label": `${unit} over time, peak ${max}` });
+  const tip = el("div", { className: "tip", hidden: true });
+  for (const y of [1, h / 2, h - 1]) root.append(svg("line", { x1: 0, x2: w, y1: y, y2: y, stroke: "var(--line)", "vector-effect": "non-scaling-stroke" }));
+  data.forEach(([label, n], i) => {
+    const x = i * step + 2, height = n ? Math.max((n / max) * (h - 8), 3) : 0, r = Math.min(4, height, width / 2);
+    if (height) root.append(svg("path", { fill: "var(--series)", d: `M${x} ${h}V${h - height + r}Q${x} ${h - height} ${x + r} ${h - height}H${x + width - r}Q${x + width} ${h - height} ${x + width} ${h - height + r}V${h}Z` }));
+    const hit = svg("rect", { x: i * step, y: 0, width: step, height: h, fill: "transparent" });
+    hit.onpointerenter = () => { tip.textContent = `${label} · ${number(n)} ${unit}`; tip.style.left = Math.min(Math.max((100 * (i + 0.5)) / data.length, 12), 88) + "%"; tip.hidden = false; };
+    hit.onpointerleave = () => (tip.hidden = true);
+    root.append(hit);
+  });
+  return el("div", {},
+    el("p", { className: "hint" }, `Tallest bar: ${number(max)}. Hover a bar for its number.`),
+    el("div", { className: "chart" }, root, tip),
+    el("div", { className: "axis" }, el("span", {}, data[0][0]), el("span", {}, data[Math.floor(data.length / 2)][0]), el("span", {}, data.at(-1)[0])),
+    el("details", {}, el("summary", {}, "Show as a table"), data.filter((d) => d[1]).map(([l, n]) => el("div", {}, `${l}: ${number(n)}`))));
+}
+
+function exportsCard(d) {
+  const section = el("section", { className: "card wide hero" }, el("h2", {}, "People who exported an image"));
+  const loaded = `${plural(d.imageMaker, "device")} downloaded the image maker, which only happens when someone presses an export button.`;
+  if (!d.events) {
+    section.append(
+      el("p", { className: "big" }, "about " + number(d.imageMaker)),
+      el("p", {}, loaded),
+      el("p", { className: "muted" }, `${plural(d.gifMaker, "device")} did the same for the GIF maker.`),
+      el("p", { className: "note" }, "This is an estimate from Cloudflare's logs, and it can include your own testing. The exact counter is not live yet: deploy the site to start counting every export."));
+    return section;
+  }
+  const sum = (key) => d.events.reduce((s, e) => s + e[key], 0);
+  const group = (field, labels) => Object.keys(labels).map((k) => [k, d.events.filter((e) => e[field] === k).reduce((s, e) => s + e.images, 0)]).filter((r) => r[1]).sort((a, b) => b[1] - a[1]);
+  section.append(
+    el("p", { className: "big" }, number(sum("people"))),
+    el("p", {}, `${plural(sum("images"), "image")} exported in this period. A person counts once, in the period of their first export.`),
+    el("div", { className: "split" },
+      el("div", {}, el("h3", {}, "How they exported"), bars(group("kind", kinds), (k) => kinds[k])),
+      el("div", {}, el("h3", {}, "Card size"), bars(group("size", sizes), (k) => sizes[k]))),
+    el("h3", {}, "Images exported over time"),
+    chart(buckets(d.events.map((e) => [e.hour, e.images]), d.range), "images"),
+    el("p", { className: "hint" }, `Before the counter existed, only an estimate is possible: ${loaded}`));
+  return section;
+}
+
+function summary(d) {
+  const lines = [];
+  const top = d.referrers.find((r) => r[1] && r[0] !== "" && r[0] !== "tokenflex.codes");
+  lines.push(`${plural(d.visits, "visit")} from real browsers.` + (top ? ` The biggest known source was ${names[top[0]] ?? top[0]} (${percent(top[1], d.visits)}).` : ""));
+  lines.push(d.events ? `${plural(d.events.reduce((s, e) => s + e.images, 0), "image")} exported since the counter started.` : `About ${plural(d.imageMaker, "device")} exported an image.`);
+  lines.push(`${plural(d.commandRuns, "computer")} ran your connect command.`);
+  if (d.countries[0]) lines.push(`Most visitors are in ${country(d.countries[0][0])} (${percent(d.countries[0][1], d.visits)}).`);
+  const gone = d.status.find((r) => r[0] === 404)?.[1] ?? 0;
+  if (gone) lines.push(`${percent(gone, d.requests)} of all requests asked for pages that do not exist. That is usually robots hunting for passwords.`);
+  lines.push(d.leaked.length
+    ? `⚠ Check the "Robots and noise" section: a secret-looking address returned a file.`
+    : `✓ No probe for .env, .git, WordPress or PHP files got a file back.`);
+  return el("section", { className: "card wide summary" }, el("h2", {}, "In plain words"), el("ul", {}, lines.map((l) => el("li", {}, l))));
+}
+
+function vital(title, value, text, [good, poor], hint) {
+  const [icon, word, color] = value <= good ? ["✓", "Good", "var(--good)"] : value <= poor ? ["!", "Could be better", "var(--warn)"] : ["✕", "Slow", "var(--bad)"];
+  const mark = el("b", {}, icon + " ");
+  mark.style.color = color;
+  return card(title, hint, el("p", { className: "big" }, text), el("p", { className: "verdict" }, mark, `${word} (good is under ${good >= 1000 ? good / 1000 + "s" : good}${title.includes("tap") ? "ms" : title.includes("appears") ? "s" : ""})`));
+}
+
+function render(d) {
+  const s = d.speed;
+  const heading = (title) => el("h3", {}, title);
+  const grid = (...cards) => el("div", { className: "grid" }, cards);
+  const steps = [["Visited the site", d.visits], ["Ran the connect command", d.commandRuns], ["Exported an image", d.events ? d.events.reduce((n, e) => n + e.people, 0) : d.imageMaker]];
+  document.getElementById("app").replaceChildren(...[
+    grid(exportsCard(d), summary(d)),
+    heading("Are people using it?"),
+    el("div", { className: "grid tiles" },
+      tile("Visits", number(d.visits), `${plural(d.pageViews, "page load")}. Robots mostly excluded.`),
+      tile("Connect command runs", number(d.commandRuns), "Different computers that fetched it with curl or PowerShell."),
+      tile("Agent package downloads", number(d.agentDownloads), "Different devices that downloaded tokenflex.tgz."),
+      tile("Data sent", (d.bytes / 1e6).toFixed(d.bytes < 1e8 ? 1 : 0) + " MB", "Free on your plan. No action needed.")),
+    el("div", { className: "grid", style: "margin-top:12px" },
+      card("From visit to image", "Each step is measured differently, so compare them roughly. People can also upload files without the command.", bars(steps, (x) => x))),
+    heading("Visitors"),
+    grid(
+      el("section", { className: "card wide" }, el("h2", {}, "Visits over time"), chart(buckets(d.hours, d.range), "visits")),
+      card("Where they came from", "The site or app they were on before yours.", bars(d.referrers.filter((r) => r[1] && r[0] !== "tokenflex.codes"))),
+      card("Countries", "Visits by location.", bars(d.countries, country)),
+      card("Device", "Phone visitors cannot run the command.", bars(d.devices)),
+      card("Browser", "An Instagram entry means the in-app browser.", bars(d.browsers)),
+      card("Operating system", "What their device runs.", bars(d.systems))),
+    heading("Is the site fast?"),
+    s ? grid(
+      vital("Main content appears", s.lcp, s.lcp.toFixed(1) + "s", [2.5, 4], "3 out of 4 visits were at least this fast."),
+      vital("Reacts to a tap or click", s.inp, Math.round(s.inp) + "ms", [200, 500], "3 out of 4 visits were at least this fast."),
+      vital("Page jumps around", s.cls, s.cls.toFixed(2), [0.1, 0.25], "0 means nothing shifts while loading."))
+      : el("p", { className: "muted" }, "No speed measurements yet."),
+    heading("Robots and noise"),
+    grid(
+      card("Addresses that do not exist", "Mostly scanners trying their luck. A 404 means they got nothing.", bars(d.missing, (x) => x)),
+      card("Known robots", "Search engines, link previews and AI crawlers. Usually good for you.", bars(d.bots, (x) => x)),
+      card("How requests ended", `${plural(d.requests, "request")} in total. A request is any single file, so one visit makes many.`, bars(d.status, (x) => codes[x] ?? x)),
+      card("Cache", "“hit” means Cloudflare served a saved copy, which is faster.", bars(d.cache, (x) => x || "not cached")),
+      d.leaked.length ? card("⚠ Check these", "These look like secret files but were delivered.", bars(d.leaked, (x) => x)) : null),
+    el("p", { className: "hint", style: "margin-top:20px" },
+      (d.sampled ? "Cloudflare sampled some of this data, so treat traffic numbers as close estimates. " : "") +
+      "On the free plan Cloudflare keeps request details for about 31 days."),
+  ].filter(Boolean));
+}
+
+let range = "24h";
+const labels = { "24h": "Last 24 hours", "7d": "Last 7 days", "30d": "Last 30 days" };
+async function load() {
+  const wanted = range, error = document.getElementById("error"), updated = document.getElementById("updated");
+  for (const b of document.querySelectorAll("#ranges button")) b.setAttribute("aria-pressed", b.value === range);
+  updated.textContent = "Loading…";
+  try {
+    const res = await fetch("/data?range=" + wanted);
+    const data = await res.json();
+    if (!res.ok) throw Error(data.error);
+    if (wanted !== range) return;
+    render(data);
+    error.hidden = true;
+    updated.textContent = `${labels[wanted]} · updated ${new Date(data.at).toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" })}`;
+  } catch (e) {
+    error.textContent = "Could not load: " + e.message;
+    error.hidden = false;
+    updated.textContent = "Not updated";
+  }
+}
+const nav = document.getElementById("ranges");
+for (const [value, text] of Object.entries(labels)) nav.append(el("button", { value, onclick: () => { range = value; load(); } }, text));
+nav.append(el("button", { onclick: load }, "↻ Refresh"));
+load();
+setInterval(() => { if (!document.hidden) load(); }, 300_000);
+</script>
+</body>
+</html>

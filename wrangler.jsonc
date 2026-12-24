@@ -1,6 +1,10 @@
 {
-  // Static site only. The custom domain is attached in the Cloudflare dashboard.
+  // Static site plus one small endpoint that counts image exports.
+  // The custom domain is attached in the Cloudflare dashboard.
   "name": "tokenflex",
   "compatibility_date": "2026-12-17",
-  "assets": { "directory": "./dist/hosted" }
+  "main": "worker.js",
+  "assets": { "directory": "./dist/hosted" },
+  // Wrangler creates this database on the first deploy.
+  "d1_databases": [{ "binding": "DB", "database_name": "tokenflex" }]
 }

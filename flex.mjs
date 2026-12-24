@@ -8,7 +8,7 @@ import { chromium } from "playwright-core";
 import { scanHistory } from "./server.mjs";
 import { importFiles } from "./imports.js";
 import { analyze, sources, wrappedYear as year } from "./stats.js";
-import { scenes } from "./scenes.js";
+import { scenes, isColor } from "./scenes.js";
 
 const sizes = {
   story: [1080, 1920],
@@ -127,10 +127,16 @@ async function run() {
       .getByRole("group", { name: "Card size" })
       .getByRole("button", { name: new RegExp("^" + size, "i") })
       .click();
-    if (args.scene)
+    if (args.scene) {
+      await page
+        .getByRole("tab", {
+          name: isColor(args.scene) ? "Color" : "Monochrome",
+        })
+        .click();
       await page
         .getByRole("button", { name: scenes[args.scene], exact: true })
         .click();
+    }
     const [download] = await Promise.all([
       page.waitForEvent("download", { timeout: 15000 }),
       page.getByText("Download PNG", { exact: true }).click(),

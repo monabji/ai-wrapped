@@ -1,7 +1,9 @@
 import React, { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Glyph, isAnimated, artifactRenderer, gifTime } from "./terminal";
+import { isColor } from "./scenes";
 import { compact } from "./stats";
+import { countExport } from "./count";
 
 const site = "https://tokenflex.codes";
 const touch = matchMedia("(pointer: coarse)").matches;
@@ -86,8 +88,10 @@ export function ShareActions({
       // PNG always uses the poster frame, even while previewing a GIF.
       onCloneNode(original, copy) {
         if (original !== art) return;
+        // Color scenes keep their saved still underneath the animation.
+        if (isColor(scene)) return void (copy.style.display = "none");
         const poster = art.cloneNode(false);
-        artifactRenderer(poster, scene, color)(gifTime(0));
+        artifactRenderer(poster, scene, color)(gifTime(scene, 0));
         copy.src = poster.toDataURL();
       },
       pixelRatio: 2,
@@ -114,11 +118,12 @@ export function ShareActions({
     if (tab) tab.opener = null;
     setStatus({ text, url, label });
   }
-  async function run(work) {
+  async function run(kind, work, exported = size) {
     setBusy(true);
     setStatus(null);
     try {
       await work();
+      countExport(kind, exported);
     } catch (e) {
       if (e.name === "NotAllowedError")
         setStatus({ text: "Your card is ready. Tap again to share it." });
@@ -129,12 +134,12 @@ export function ShareActions({
     }
   }
   const download = () =>
-    run(async () => {
+    run("png", async () => {
       save(await render());
       setStatus({ text: "Saved to your downloads." });
     });
   const downloadGif = () =>
-    run(async () => {
+    run("gif", async () => {
       setStatus({ text: "Preparing GIF…" });
       const { renderGif } = await import("./gif");
       const blob = await renderGif(await ready(), scene, color, (percent) =>
@@ -148,7 +153,7 @@ export function ShareActions({
       setStatus({ text: "GIF saved to your downloads." });
     });
   const copyImage = () =>
-    run(async () => {
+    run("copy", async () => {
       const file = render();
       try {
         await copy(file);
@@ -161,7 +166,7 @@ export function ShareActions({
       }
     });
   const postToX = () =>
-    run(async () => {
+    run("x", async () => {
       const text = postText(s, visible);
       const file = render();
       if (shareSheet)
@@ -188,7 +193,8 @@ export function ShareActions({
     // Instagram crops wide images to a sliver.
     const key = size === "wide" ? design.replace(/^wide/, "post") : design;
     if (size === "wide") flushSync(() => setSize("post"));
-    return run(async () => {
+    const exported = size === "wide" ? "post" : size;
+    const work = async () => {
       const file = await render(key);
       if (shareSheet) return navigator.share({ files: [file] });
       save(file);
@@ -197,7 +203,8 @@ export function ShareActions({
         "Open Instagram",
         "Card downloaded. In Instagram choose Create, then select it.",
       );
-    });
+    };
+    return run("instagram", work, exported);
   };
   return (
     <div className="shareActions">

@@ -53,7 +53,15 @@ try {
   await p.getByLabel("Search providers").waitFor();
   assert.equal(await p.getByLabel("Card caption").count(), 0);
   await p.keyboard.press("Escape");
-  // The default is a still scene; move to an animated one.
+  // Color scenes play over their saved still.
+  const overlay = p.locator(".gallery .panorama canvas.overlay");
+  const colorFrame = () => overlay.evaluate((canvas) => canvas.toDataURL());
+  await p.waitForFunction(
+    () => document.querySelector(".gallery canvas.overlay").width === 1200,
+  );
+  const before = await colorFrame();
+  await p.waitForTimeout(500);
+  assert.notEqual(before, await colorFrame());
   while ((await p.locator(".sceneNav span").innerText()) !== "Planet")
     await p.getByRole("button", { name: "Next scene" }).click();
   const art = p.locator(".gallery .panorama canvas");
@@ -167,6 +175,8 @@ try {
       .locator("dialog article")
       .evaluate((el) => el.scrollHeight === el.clientHeight),
   );
+  await p.getByRole("tab", { name: "Color" }).click();
+  assert.equal(await p.locator(".swatches button").count(), 36);
   await p.getByRole("button", { name: "Kyoto dusk" }).click();
   await p.getByLabel("Tagline ideas").selectOption({ index: 1 });
   assert.equal(await p.locator("dialog article .grid i").count(), 153);
@@ -180,6 +190,11 @@ try {
   const png = await readFile(await (await download).path());
   assert.equal(png.readUInt32BE(16), 1080);
   assert.equal(png.readUInt32BE(20), 1920);
+  const animation = p.waitForEvent("download", { timeout: 40000 });
+  await p.getByText("Download GIF").click();
+  const gif = await readFile(await (await animation).path());
+  assert.equal(gif.toString("ascii", 0, 6), "GIF89a");
+  assert.deepEqual([gif.readUInt16LE(6), gif.readUInt16LE(8)], [1080, 1920]);
   const context = p.context();
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await context.route(/x\.com|instagram\.com/, (route) =>

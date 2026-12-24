@@ -4,6 +4,7 @@
   "description": "Your year in AI",
   "scripts": {
     "test": "node --test",
+    "analytics": "node analytics/server.mjs",
     "dev": "WRAPPED_LOCAL=1 vite",
     "build": "vite build",
     "start": "WRAPPED_LOCAL=1 vite preview",

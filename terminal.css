@@ -814,3 +814,6 @@ article > footer.cardDomain {
   font-size: 12px;
   cursor: pointer;
 }
+.quick > .primary + small {
+  margin-bottom: 8px;
+}

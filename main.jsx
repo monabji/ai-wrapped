@@ -4,7 +4,7 @@ import { Glyph, Rule, isAnimated, Title } from "./terminal";
 import { Background, Brand, Card, pixels, sizes } from "./card";
 import { phone, SendToLaptop, ShareActions } from "./share";
 import { sampleUsage } from "./sample";
-import { scenes, tints } from "./scenes";
+import { scenes, tints, isColor } from "./scenes";
 import {
   Range,
   Activity,
@@ -152,6 +152,31 @@ function QuickConnect({ id, busy, onFolder, onScan }) {
       })}
     </div>
   );
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(connectCommand(chosen));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      getSelection().selectAllChildren(code.current);
+    }
+  }
+  const shell = windows ? "PowerShell" : "Terminal";
+  const command = (
+    <code ref={code} aria-label="Connect command">
+      {connectCommand(chosen)}
+    </code>
+  );
+  const copyButton = (
+    <button
+      type="button"
+      className={fileOnly ? "primary" : undefined}
+      onClick={copy}
+      aria-live="polite"
+    >
+      {copied ? "Copied ✓" : "Copy command"}
+    </button>
+  );
   if (!fileOnly)
     return (
       <div className="quick">
@@ -168,32 +193,17 @@ function QuickConnect({ id, busy, onFolder, onScan }) {
               ? "Connect selected"
               : "Connect everything"}
         </button>
+        <small>Or paste this in {shell}. It reads the same history:</small>
+        {command}
+        <div className="quickActions">{copyButton}</div>
       </div>
     );
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(connectCommand(chosen));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      getSelection().selectAllChildren(code.current);
-    }
-  }
   const steps = (
     <>
       {picker}
-      <code ref={code} aria-label="Connect command">
-        {connectCommand(chosen)}
-      </code>
+      {command}
       <div className="quickActions">
-        <button
-          type="button"
-          className="primary"
-          onClick={copy}
-          aria-live="polite"
-        >
-          {copied ? "Copied ✓" : "Copy command"}
-        </button>
+        {copyButton}
         {id !== "opencode-local" && (
           <button
             type="button"
@@ -205,7 +215,7 @@ function QuickConnect({ id, busy, onFolder, onScan }) {
         )}
       </div>
       <small>
-        Paste in {windows ? "PowerShell" : "Terminal"} with Node.js installed.
+        Paste in {shell} with Node.js installed.
         {id !== "opencode-local" && (
           <>
             {" "}
@@ -566,6 +576,8 @@ function Editor({ mode, s, config, update, close, filter }) {
   const { name, color, match, visible, scene, range, size } = config;
   const [playing, setPlaying] = useState(false);
   const animated = isAnimated(scene);
+  const [tab, setTab] = useState(isColor(scene) ? "Color" : "Monochrome");
+  const inTab = (id, name) => isColor(id) === (name === "Color");
   const timed = s.timeBands.some(Boolean);
   const showTiming = timed && config.timing;
   const ideas = [
@@ -633,22 +645,47 @@ function Editor({ mode, s, config, update, close, filter }) {
           <div className="subhead">
             Background <span>{scenes[scene]}</span>
           </div>
-          <div className="swatches">
-            {Object.entries(scenes).map(([id, title]) => (
+          <div className="sceneTabs" role="tablist" aria-label="Backgrounds">
+            {["Color", "Monochrome"].map((name) => (
               <button
-                key={id}
-                title={title}
-                aria-label={title}
-                aria-pressed={scene === id}
-                onClick={() => {
-                  setPlaying(false);
-                  update({ ...config, scene: id });
-                }}
+                key={name}
+                role="tab"
+                id={"tab-" + name}
+                aria-selected={tab === name}
+                aria-controls="backgrounds"
+                onClick={() => setTab(name)}
               >
-                <Background scene={id} color={color} thumb />
-                {scene === id && <Glyph>{"✓"}</Glyph>}
+                {name}
+                <small>
+                  {Object.keys(scenes).filter((id) => inTab(id, name)).length}
+                </small>
               </button>
             ))}
+          </div>
+          <div
+            key={tab}
+            className="swatches"
+            role="tabpanel"
+            id="backgrounds"
+            aria-labelledby={"tab-" + tab}
+          >
+            {Object.entries(scenes)
+              .filter(([id]) => inTab(id, tab))
+              .map(([id, title]) => (
+                <button
+                  key={id}
+                  title={title}
+                  aria-label={title}
+                  aria-pressed={scene === id}
+                  onClick={() => {
+                    setPlaying(false);
+                    update({ ...config, scene: id });
+                  }}
+                >
+                  <Background scene={id} color={color} thumb />
+                  {scene === id && <Glyph>{"✓"}</Glyph>}
+                </button>
+              ))}
           </div>
           <div className="subhead">
             Tagline{" "}
