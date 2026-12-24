@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
-import { Glyph, Rule, isAnimated, Title } from "./terminal";
+import { Glyph, isAnimated, Title } from "./terminal";
 import { Background, Brand, Card, pixels, sizes } from "./card";
 import { phone, SendToLaptop, ShareActions } from "./share";
 import { sampleUsage } from "./sample";
@@ -1087,10 +1087,14 @@ function App() {
       <header>
         <div className="wrap row">
           <Brand />
-          <span className="status">
-            <Glyph>{"●"}</Glyph>
-            {empty ? "2026" : "Your data"}
-          </span>
+          <a
+            className="skillLink"
+            href="https://monabji.github.io/manav-portfolio/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            [ creator ]
+          </a>
           <a
             className="skillLink"
             href="/skill.md"
@@ -1223,7 +1227,6 @@ function App() {
           </>
         )}
         <footer>
-          <Rule index={17} />
           {fileOnly
             ? "Processed in your browser · UTC · "
             : "Local scans use device time · APIs use UTC · "}

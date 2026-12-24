@@ -119,9 +119,7 @@ async function run() {
     );
     await page.goto("https://tokenflex.codes/");
 
-    await page
-      .getByText("Your data", { exact: true })
-      .waitFor({ timeout: 5000 });
+    await page.locator("main > .metrics").waitFor({ timeout: 5000 });
     await page.getByText("Customize", { exact: true }).click();
     await page
       .getByRole("group", { name: "Card size" })

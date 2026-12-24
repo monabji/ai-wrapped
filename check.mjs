@@ -267,7 +267,10 @@ try {
     .getByText("999", { exact: true })
     .waitFor({ timeout: 2500 });
   await p.reload();
-  await p.getByText("Your data").waitFor({ timeout: 2500 });
+  await p
+    .locator("main > .metrics")
+    .getByText("999", { exact: true })
+    .waitFor({ timeout: 2500 });
   assert.equal(await p.locator("main > .insights .timing").count(), 0);
   assert.equal(await p.locator(".leaders b").first().innerText(), "Test");
   await browser.close();
