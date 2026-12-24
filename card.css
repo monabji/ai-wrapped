@@ -613,7 +613,7 @@ a.button {
 .cardFrame article .panorama canvas.overlay {
   position: absolute;
   inset: 0;
-  object-fit: cover;
+  object-fit: fill;
   background: none;
 }
 .sceneTabs {

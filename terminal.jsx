@@ -203,18 +203,61 @@ export function Artifact({ scene, color, live, thumb }) {
   );
 }
 
+// Shrinks a frame to the screen pixels it covers. Left to the browser, a canvas is
+// shrunk by skipping pixels, which draws a grid over the fine dots.
+function fitFrame(canvas, full) {
+  const box = canvas.getBoundingClientRect();
+  if (!box.width || !box.height) return;
+  const cover = Math.max(box.width / full.width, box.height / full.height);
+  const scale = Math.min(1, cover * devicePixelRatio);
+  const width = Math.round((box.width / cover) * scale);
+  const height = Math.round((box.height / cover) * scale);
+  if (canvas.width !== width || canvas.height !== height)
+    Object.assign(canvas, { width, height });
+  // Already the right size, so a second smoothing would only blur the dots.
+  canvas.style.imageRendering = scale < 1 ? "pixelated" : "auto";
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  const w = full.width * scale;
+  const h = full.height * scale;
+  ctx.drawImage(full, (width - w) / 2, (height - h) / 2, w, h);
+}
+
 // Lies over the saved still and stays clear until its first frame is drawn.
 export function ColorScene({ scene, live }) {
   const ref = useRef();
+  const full = useRef();
   const frame = useRef(stillAt(scene));
+  // A paused frame is fitted again when the card changes size.
+  useLayoutEffect(() => {
+    const canvas = ref.current;
+    // One frame later, once the card has its new zoom.
+    const refit = () =>
+      requestAnimationFrame(
+        () => ref.current && full.current && fitFrame(canvas, full.current),
+      );
+    const observer = new ResizeObserver(refit);
+    observer.observe(canvas);
+    observer.observe(canvas.closest(".cardFrame") || canvas);
+    addEventListener("resize", refit);
+    return () => {
+      observer.disconnect();
+      removeEventListener("resize", refit);
+    };
+  }, []);
   useLayoutEffect(() => {
     if (!live) return;
     let stop;
     let closed = false;
-    colorRenderer(ref.current, scene).then(
+    const buffer = document.createElement("canvas");
+    colorRenderer(buffer, scene).then(
       (paint) => {
         if (closed) return;
-        const draw = (t) => paint((frame.current = t));
+        const draw = (t) => {
+          paint((frame.current = t));
+          full.current = buffer;
+          fitFrame(ref.current, buffer);
+        };
         stop = play(ref.current, scene, live, frame.current, draw);
       },
       () => {}, // Offline: the still remains.
