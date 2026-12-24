@@ -75,7 +75,8 @@ async function run() {
       const rows = await scanHistory(id, year);
       if (rows.length) {
         data[id] = rows;
-        result = compact(rows.reduce((n, r) => n + r.tokens, 0)) + " tokens";
+        const days = new Set(rows.map((r) => r.date)).size;
+        result = `${compact(rows.reduce((n, r) => n + r.tokens, 0))} tokens on ${days} ${days === 1 ? "day" : "days"}`;
       }
     } catch (error) {
       if (error.status !== 404)
@@ -89,15 +90,27 @@ async function run() {
       "\nNode 22.15 or newer also reads OpenCode and compressed Codex logs.",
     );
   const claude = data["claude-local"];
-  const filled = new Set(claude?.filter((r) => r.estimated).map((r) => r.date))
-    .size;
-  if (filled)
+  const deleted = (rows, test) =>
+    new Set(rows.filter(test).map((r) => r.date)).size;
+  const rows = Object.values(data).flat();
+  const estimates = deleted(rows, (r) => r.estimated);
+  const activeOnly = deleted(rows, (r) => !r.tokens);
+  if (estimates)
     console.log(
-      `\nClaude Code had deleted the logs for ${filled} of these days. Their totals are estimates from its saved stats.`,
+      `\nLogs for ${estimates} of these days were deleted. Their totals are estimates from Claude Code's saved stats.`,
     );
-  else if (claude && Date.now() - Date.parse(claude[0].date) < 35 * 86400000)
+  if (activeOnly)
     console.log(
-      `\nClaude Code usage starts on ${claude[0].date}. It deletes logs after 30 days by default, so anything older is missing.`,
+      `\nLogs for ${activeOnly} of these days were deleted, but the prompt history remains.\nThey count for streaks and active days. Their tokens are lost.`,
+    );
+  if (
+    !estimates &&
+    !activeOnly &&
+    claude &&
+    Date.now() - Date.parse(claude[0].date) < 35 * 86400000
+  )
+    console.log(
+      `\nClaude Code usage starts on ${claude[0].date}. It deletes logs after 30 days, and no older history was found on this computer.`,
     );
   if (!Object.keys(data).length) throw Error(`No ${year} usage found.`);
 

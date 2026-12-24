@@ -8,6 +8,7 @@ for (const file of [
   "flex.mjs",
   "gemini.js",
   "claude-stats.js",
+  "codex-account.mjs",
   "server.mjs",
   "imports.js",
   "stats.js",

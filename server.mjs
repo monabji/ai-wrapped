@@ -1,4 +1,5 @@
 import { cachedClaudeDays } from "./claude-stats.js";
+import { codexAccountDays, missingCodexDays } from "./codex-account.mjs";
 import { wrappedYear } from "./stats.js";
 // Usage API middleware: node builtins only. Never logs keys, prompts or upstream bodies.
 import { createReadStream } from "node:fs";
@@ -526,7 +527,8 @@ async function codexLocal({ rows }) {
     ]),
     /^rollout-.*\.jsonl(\.zst)?$/,
   );
-  if (!files.length)
+  const account = await codexAccountDays(homes);
+  if (!files.length && !account.size)
     throw new HttpError(404, "No Codex logs were found on this computer.");
   const sessions = new Map();
   for (const session of await parseAll(files, parseCodex)) {
@@ -534,14 +536,21 @@ async function codexLocal({ rows }) {
     if (!(sessions.get(session.id)?.events.length >= session.events.length))
       sessions.set(session.id, session);
   }
+  const known = new Map();
   for (const { parent, events } of sessions.values()) {
     const inherited = sessions.get(parent)?.events ?? [];
     let skip = 0; // a fork replays its parent's history first
     while (skip < events.length && events[skip].key === inherited[skip]?.key)
       skip++;
     for (const e of events.slice(skip))
-      if (e.time) rows.add(localDate(e.time), e.model, e.tokens, 1, e.time);
+      if (e.time) {
+        const date = localDate(e.time);
+        rows.add(date, e.model, e.tokens, 1, e.time);
+        known.set(date, (known.get(date) ?? 0) + e.tokens);
+      }
   }
+  for (const [date, tokens] of missingCodexDays(known, account))
+    rows.add(date, "unknown", tokens, 0);
 }
 
 async function parseClaude(path) {
@@ -597,17 +606,25 @@ async function claudeLocal({ rows }) {
   ];
   const all = new Map();
   const cached = new Map(); // copied account folders hold the same days
+  const prompts = promptCounter();
+  const activity = new Set();
   for (const root of new Set(roots)) {
     const files = await logFiles([join(root, "projects")], /\.jsonl$/);
     const own = new Map();
-    for (const messages of await parseAll(files, parseClaude))
-      for (const [key, value] of messages) keepLargest(own, key, value);
+    for (const found of await parseAll(files, parseClaude))
+      for (const [key, value] of found) keepLargest(own, key, value);
     const known = new Map();
     for (const [key, m] of own) {
       const date = localDate(m.time);
       known.set(date, (known.get(date) ?? 0) + m.tokens);
       keepLargest(all, key, m);
     }
+    // Only the time and session id are used. Prompts never leave this file.
+    await readEntries(
+      join(root, "history.jsonl"),
+      ['"timestamp"'],
+      ({ timestamp, sessionId }) => prompts.add(timestamp, sessionId),
+    );
     let stats;
     try {
       stats = JSON.parse(
@@ -616,18 +633,57 @@ async function claudeLocal({ rows }) {
     } catch {
       continue; // missing or unreadable
     }
+    for (const day of Array.isArray(stats?.dailyActivity)
+      ? stats.dailyActivity
+      : [])
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day?.date) && day.messageCount > 0)
+        activity.add(day.date);
     for (const row of cachedClaudeDays(stats, known))
       cached.set([row.date, row.model, row.tokens].join(), row);
   }
-  if (!all.size && !cached.size)
+  if (!all.size && !cached.size && !prompts.days.size && !activity.size)
     throw new HttpError(
       404,
       "No Claude Code logs were found on this computer.",
     );
-  for (const m of all.values())
+  const known = new Set();
+  let model;
+  for (const m of all.values()) {
     rows.add(localDate(m.time), m.model, m.tokens, 1, m.time);
-  for (const { date, model, tokens } of cached.values())
-    rows.add(date, model, tokens, 0, undefined, true);
+    known.add(localDate(m.time));
+    model = m.model;
+  }
+  for (const row of cached.values()) {
+    rows.add(row.date, row.model, row.tokens, 0, undefined, true);
+    known.add(row.date);
+    model ??= row.model;
+  }
+  for (const date of activity)
+    if (!prompts.days.has(date)) prompts.days.set(date, 1);
+  addPromptDays(rows, known, prompts.days, model);
+}
+
+// Prompts per day from a tool's prompt history. Copied account folders repeat entries.
+function promptCounter() {
+  const seen = new Set();
+  const days = new Map();
+  return {
+    days,
+    add(time, session) {
+      const key = `${time}:${session}`;
+      if (!Number.isFinite(time) || time <= 0 || seen.has(key)) return;
+      seen.add(key);
+      const date = localDate(time);
+      days.set(date, (days.get(date) ?? 0) + 1);
+    },
+  };
+}
+// Days whose logs were deleted but whose prompts are still listed. Each prompt was at least
+// one request. Their tokens are gone, and guessing from prompts was up to nine times off.
+// The row borrows a model name already in use, so it adds nothing to the model ranking.
+function addPromptDays(rows, known, prompts, model) {
+  for (const [date, n] of prompts)
+    if (!known.has(date)) rows.add(date, model, 0, n);
 }
 
 async function opencodeLocal({ year, rows }) {
@@ -700,9 +756,10 @@ const remote = { openai, anthropic, cursor, xai };
 async function geminiLocal({ rows }) {
   const paths = await logFiles(
     [join(homedir(), ".gemini", "tmp")],
-    /^session-.*\.jsonl?$/,
+    /^(session-.*\.jsonl?|logs\.json)$/,
   );
   const seen = new Map();
+  const prompts = promptCounter();
   for (const path of paths) {
     const visit = (entry) => {
       const m = geminiUsage(entry);
@@ -716,11 +773,21 @@ async function geminiLocal({ rows }) {
       } catch {
         continue;
       }
-      for (const m of session.messages ?? []) visit(m);
+      // logs.json lists every prompt and outlives the sessions.
+      if (Array.isArray(session))
+        for (const entry of session)
+          prompts.add(Date.parse(entry?.timestamp), entry?.sessionId);
+      else for (const m of session?.messages ?? []) visit(m);
     }
   }
-  for (const m of seen.values())
+  const known = new Set();
+  let model;
+  for (const m of seen.values()) {
     rows.add(localDate(m.time), m.model, m.tokens, 1, m.time);
+    known.add(localDate(m.time));
+    model = m.model;
+  }
+  addPromptDays(rows, known, prompts.days, model);
 }
 const local = {
   "gemini-local": geminiLocal,
