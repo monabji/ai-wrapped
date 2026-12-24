@@ -208,49 +208,19 @@ export function ColorScene({ scene, live }) {
   const ref = useRef();
   const frame = useRef(stillAt(scene));
   useLayoutEffect(() => {
-    let stop, observer;
+    if (!live) return;
+    let stop;
     let closed = false;
-    const canvas = ref.current;
-    const full = document.createElement("canvas");
-    colorRenderer(full, scene).then(
+    colorRenderer(ref.current, scene).then(
       (paint) => {
         if (closed) return;
-        // Dots shrunk to two or three screen pixels beat against the pixel grid and
-        // draw a second grid over the picture. So each frame, the still one included,
-        // is resized here to the pixels it covers, and the dots flatten out as their
-        // cells get that small.
-        const draw = (t) => {
-          const box = canvas.getBoundingClientRect();
-          if (!box.width) return;
-          const scale = Math.min(
-            1,
-            devicePixelRatio *
-              Math.max(box.width / full.width, box.height / full.height),
-          );
-          const width = Math.round(full.width * scale);
-          const height = Math.round(full.height * scale);
-          // A cell is 6 pixels at full size. Round dots need about 4 on screen.
-          const detail = Math.min(1, Math.max(0, (6 * scale - 2.5) / 1.5));
-          paint((frame.current = t), detail);
-          if (canvas.width !== width || canvas.height !== height)
-            Object.assign(canvas, { width, height });
-          const ctx = canvas.getContext("2d");
-          ctx.imageSmoothingQuality = "high";
-          ctx.drawImage(full, 0, 0, width, height);
-        };
-        // A frame later, so the card has taken its new zoom.
-        observer = new ResizeObserver(() =>
-          requestAnimationFrame(() => closed || draw(frame.current)),
-        );
-        observer.observe(canvas);
-        observer.observe(canvas.closest(".cardFrame") || canvas);
-        if (live) stop = play(canvas, scene, live, frame.current, draw);
+        const draw = (t) => paint((frame.current = t));
+        stop = play(ref.current, scene, live, frame.current, draw);
       },
       () => {}, // Offline: the still remains.
     );
     return () => {
       closed = true;
-      observer?.disconnect();
       stop?.();
     };
   }, [scene, live]);
