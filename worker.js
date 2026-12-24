@@ -1,6 +1,6 @@
 // The public site is static. This only counts image exports: which button and which size.
 // No IP address, identifier or usage data is stored.
-const kinds = ["png", "gif", "copy", "x", "instagram"];
+const kinds = ["png", "gif", "video", "copy", "x", "instagram"];
 const sizes = ["post", "wide", "story"];
 
 export default {

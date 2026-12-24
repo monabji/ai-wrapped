@@ -127,6 +127,11 @@ export function ShareActions({
     } catch (e) {
       if (e.name === "NotAllowedError")
         setStatus({ text: "Your card is ready. Tap again to share it." });
+      else if (e.name === "NotSupportedError")
+        setStatus({
+          text: "This browser cannot make videos. Download the GIF instead.",
+          failed: true,
+        });
       else if (e.name !== "AbortError")
         setStatus({ text: "Export failed. Please try again.", failed: true });
     } finally {
@@ -151,6 +156,26 @@ export function ShareActions({
         }),
       );
       setStatus({ text: "GIF saved to your downloads." });
+    });
+  const downloadVideo = () =>
+    run("video", async () => {
+      setStatus({ text: "Preparing video…" });
+      const { renderVideo } = await import("./video");
+      const video = await renderVideo(await ready(), scene, color, (percent) =>
+        setStatus({ text: "Creating video… " + percent + "%" }),
+      );
+      const type = video.name.split(".").pop();
+      save(
+        new File([video], "ai-wrapped-" + s.year + "-" + size + "." + type, {
+          type: video.type,
+        }),
+      );
+      setStatus({
+        text:
+          type === "mp4"
+            ? "Video saved to your downloads."
+            : "Saved as WebM, because this browser cannot make MP4 videos.",
+      });
     });
   const copyImage = () =>
     run("copy", async () => {
@@ -213,11 +238,21 @@ export function ShareActions({
         Download PNG
       </button>
       {isAnimated(scene) && (
-        <button disabled={busy} onClick={downloadGif}>
-          <Glyph>{"↓"}</Glyph>
-          Download GIF
-        </button>
+        <>
+          <button disabled={busy} onClick={downloadGif}>
+            <Glyph>{"↓"}</Glyph>
+            Download GIF
+          </button>
+          <button disabled={busy} onClick={downloadVideo}>
+            <Glyph>{"↓"}</Glyph>
+            Download video
+          </button>
+        </>
       )}
+      <button disabled={busy} onClick={copyImage}>
+        <Glyph>{"❐"}</Glyph>
+        Copy image
+      </button>
       <button disabled={busy} onClick={postToX}>
         <XLogo />
         Post to X
@@ -225,14 +260,6 @@ export function ShareActions({
       <button disabled={busy} onClick={postToInstagram}>
         <InstagramLogo />
         Post to Instagram
-      </button>
-      <button
-        className={isAnimated(scene) ? "fullRow" : undefined}
-        disabled={busy}
-        onClick={copyImage}
-      >
-        <Glyph>{"❐"}</Glyph>
-        Copy image
       </button>
       <p role={status?.failed ? "alert" : "status"}>
         {status?.text}{" "}

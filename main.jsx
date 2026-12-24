@@ -640,7 +640,7 @@ function Editor({ mode, s, config, update, close, filter }) {
             ))}
           </div>
           <p>
-            {pixels(sizes[size])} · {animated ? "PNG / GIF" : "PNG"}
+            {pixels(sizes[size])} · {animated ? "PNG / GIF / video" : "PNG"}
           </p>
           <div className="subhead">
             Background <span>{scenes[scene]}</span>

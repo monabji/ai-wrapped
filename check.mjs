@@ -195,6 +195,13 @@ try {
   const gif = await readFile(await (await animation).path());
   assert.equal(gif.toString("ascii", 0, 6), "GIF89a");
   assert.deepEqual([gif.readUInt16LE(6), gif.readUInt16LE(8)], [1080, 1920]);
+  const clip = p.waitForEvent("download", { timeout: 60000 });
+  await p.getByText("Download video").click();
+  const video = await readFile(await (await clip).path());
+  assert.ok(
+    video.toString("latin1", 4, 8) === "ftyp" ||
+      video.readUInt32BE(0) === 0x1a45dfa3,
+  );
   const context = p.context();
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await context.route(/x\.com|instagram\.com/, (route) =>

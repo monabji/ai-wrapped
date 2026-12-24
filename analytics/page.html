@@ -72,7 +72,7 @@ const names = {
 };
 const region = new Intl.DisplayNames(["en"], { type: "region" });
 const country = (code) => { try { return region.of(code); } catch { return code || "Unknown"; } };
-const kinds = { png: "Downloaded PNG", gif: "Downloaded GIF", copy: "Copied image", x: "Posted to X", instagram: "Posted to Instagram" };
+const kinds = { png: "Downloaded PNG", gif: "Downloaded GIF", video: "Downloaded video", copy: "Copied image", x: "Posted to X", instagram: "Posted to Instagram" };
 const sizes = { post: "Post", wide: "Wide", story: "Story" };
 const codes = {
   200: "200 · delivered", 204: "204 · received, nothing to send back", 304: "304 · visitor already had it",

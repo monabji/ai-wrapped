@@ -20,6 +20,7 @@
     "ascii.rest": "^0.4.0",
     "gifenc": "^1.0.3",
     "html-to-image": "^2.3.2",
+    "mediabunny": "^1.66.8",
     "papaparse": "^5.7.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

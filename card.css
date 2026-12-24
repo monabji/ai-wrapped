@@ -603,9 +603,6 @@ a.button {
 .heroCard.editable:hover {
   box-shadow: 0 0 0 1px var(--accent);
 }
-.shareActions .fullRow {
-  grid-column: 1/-1;
-}
 @media (max-width: 720px) {
   .hero .customize {
     order: 2;
