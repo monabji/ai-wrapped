@@ -13,7 +13,7 @@ import {
   sources,
   wrappedYear as year,
 } from "./stats.js";
-import { scenes, isColor } from "./scenes.js";
+import { scenes } from "./scenes.js";
 
 const sizes = {
   story: [1080, 1920],
@@ -124,9 +124,11 @@ async function run() {
       return route.fulfill({ path });
     });
     await page.addInitScript(
-      ({ data, year }) =>
-        (localStorage.wrapped = JSON.stringify({ [year]: data })),
-      { data, year },
+      ({ data, year, design }) => {
+        localStorage.wrapped = JSON.stringify({ [year]: data });
+        if (design.scene) localStorage.design = JSON.stringify(design);
+      },
+      { data, year, design: { scene: args.scene, size } },
     );
     await page.goto("https://tokenflex.codes/");
 
@@ -136,16 +138,6 @@ async function run() {
       .getByRole("group", { name: "Card size" })
       .getByRole("button", { name: new RegExp("^" + size, "i") })
       .click();
-    if (args.scene) {
-      await page
-        .getByRole("tab", {
-          name: isColor(args.scene) ? "Color" : "Monochrome",
-        })
-        .click();
-      await page
-        .getByRole("button", { name: scenes[args.scene], exact: true })
-        .click();
-    }
     const [download] = await Promise.all([
       page.waitForEvent("download", { timeout: 15000 }),
       page.getByText("Download PNG", { exact: true }).click(),

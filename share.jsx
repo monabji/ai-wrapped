@@ -61,9 +61,12 @@ export function ShareActions({
   setSize,
   scene,
   color,
+  format,
+  detail,
+  busy,
+  setBusy,
 }) {
-  const [busy, setBusy] = useState(false),
-    [status, setStatus] = useState(null);
+  const [status, setStatus] = useState(null);
   const cached = useRef({});
 
   function render(key = design) {
@@ -231,38 +234,36 @@ export function ShareActions({
     };
     return run("instagram", work, exported);
   };
+  const downloads = { PNG: download, GIF: downloadGif, Video: downloadVideo };
   return (
     <div className="shareActions">
-      <button className="primary" disabled={busy} onClick={download}>
+      <button className="primary" disabled={busy} onClick={downloads[format]}>
         <Glyph>{"↓"}</Glyph>
-        Download PNG
+        {"Download " + (format === "Video" ? "video" : format)}
       </button>
-      {isAnimated(scene) && (
-        <>
-          <button disabled={busy} onClick={downloadGif}>
-            <Glyph>{"↓"}</Glyph>
-            Download GIF
-          </button>
-          <button disabled={busy} onClick={downloadVideo}>
-            <Glyph>{"↓"}</Glyph>
-            Download video
-          </button>
-        </>
-      )}
-      <button disabled={busy} onClick={copyImage}>
-        <Glyph>{"❐"}</Glyph>
-        Copy image
-      </button>
-      <button disabled={busy} onClick={postToX}>
-        <XLogo />
-        Post to X
-      </button>
-      <button disabled={busy} onClick={postToInstagram}>
-        <InstagramLogo />
-        Post to Instagram
-      </button>
-      <p role={status?.failed ? "alert" : "status"}>
-        {status?.text}{" "}
+      <div>
+        <button disabled={busy} onClick={copyImage}>
+          <Glyph>{"❐"}</Glyph>
+          Copy image
+        </button>
+        <button disabled={busy} onClick={postToX}>
+          <XLogo />
+          Post to X
+        </button>
+        <button
+          disabled={busy}
+          aria-label="Post to Instagram"
+          onClick={postToInstagram}
+        >
+          <InstagramLogo />
+          Instagram
+        </button>
+      </div>
+      <p
+        className={status ? undefined : "idle"}
+        role={status?.failed ? "alert" : "status"}
+      >
+        {status ? status.text : detail}{" "}
         {status?.url && (
           <a href={status.url} target="_blank" rel="noopener noreferrer">
             {status.label} ↗

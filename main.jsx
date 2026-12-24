@@ -1,25 +1,21 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { Glyph, isAnimated, Title } from "./terminal";
-import { Background, Brand, Card, pixels, sizes } from "./card";
-import { phone, SendToLaptop, ShareActions } from "./share";
+import { Brand, Card, sizes } from "./card";
+import { colors, Editor, fields, useMedia } from "./editor";
+import { phone, SendToLaptop } from "./share";
 import { sampleUsage } from "./sample";
-import { scenes, tints, isColor } from "./scenes";
+import { scenes, tints } from "./scenes";
 import {
-  Range,
   Activity,
   Highlights,
-  TimeOfDay,
   Monthly,
-  ChartControls,
   Models,
   Providers,
   Metrics,
   Logo,
-  metrics,
 } from "./charts";
 import {
-  shortDate,
   compact,
   wrappedYear as year,
   sources,
@@ -42,35 +38,10 @@ import "@fontsource/ibm-plex-mono/latin-600.css";
 import "./style.css";
 import "./terminal.css";
 import "./card.css";
+import "./editor.css";
 
-const small = matchMedia("(max-width: 720px)");
 const fileOnly = import.meta.env.MODE === "hosted";
 
-// The later ones are sampled from the wallpapers.
-const colors = {
-  "#70c5ff": "Sky",
-  "#a796ff": "Violet",
-  "#71e3af": "Mint",
-  "#ff83af": "Pink",
-  "#ff783e": "Orange",
-  "#ff6359": "Lava",
-  "#f7a072": "Peach",
-  "#f0bd4f": "Gold",
-  "#e8cf9a": "Sand",
-  "#a9d66a": "Jungle",
-  "#3fd5c8": "Reef",
-  "#7f9cff": "Neon rain",
-  "#d58cf2": "Orchid",
-  "#e9b7c4": "Dawn",
-  "#d5e0ee": "Snow",
-};
-const fields = [
-  ...metrics,
-  "Activity",
-  "Monthly usage",
-  "Providers",
-  "Top 3 models",
-];
 function Sponsor() {
   return (
     <aside className="sponsor" aria-label="Sponsor">
@@ -81,13 +52,14 @@ function Sponsor() {
     </aside>
   );
 }
-function Modal({ children, close }) {
+function Modal({ children, close, ...props }) {
   const ref = useRef();
   useEffect(() => {
     ref.current.showModal();
   }, []);
   return (
     <dialog
+      {...props}
       ref={ref}
       onCancel={close}
       onClick={(e) => {
@@ -585,242 +557,6 @@ function savedDesign() {
   }
 }
 const exampleCaption = "Example: yours goes here";
-function Editor({ mode, s, config, update, close, filter }) {
-  const card = useRef();
-  const { name, color, match, visible, scene, range, size } = config;
-  const [playing, setPlaying] = useState(false);
-  const animated = isAnimated(scene);
-  const [tab, setTab] = useState(isColor(scene) ? "Color" : "Monochrome");
-  const inTab = (id, name) => isColor(id) === (name === "Color");
-  const timed = s.timeBands.some(Boolean);
-  const showTiming = timed && config.timing;
-  const ideas = [
-    "I came. I saw. I prompted.",
-    "One more prompt before bed.",
-    "Built with tabs and caffeine.",
-    "My rubber duck talks back.",
-    "It worked on the first try.*",
-    "Ship happens.",
-    "I read the diff. Mostly.",
-    compact(s.tokens) + " tokens later…",
-    s.active + " days of asking why.",
-    s.streak + " days. One very long streak.",
-    ...(s.peak ? [s.peak + " was my power month."] : []),
-    ...(s.peakDay
-      ? [
-          shortDate(s.peakDay.date) +
-            " · " +
-            compact(s.peakDay.value) +
-            " tokens in a day.",
-        ]
-      : []),
-    ...(s.topTen !== null
-      ? [s.topTen + "% of my tokens in just 10 days."]
-      : []),
-  ];
-
-  const show = (k) => visible.includes(k);
-  return (
-    <Modal close={close}>
-      <div className="editor">
-        <div className="preview">
-          <Card
-            {...{ s, mode, filter, size, cardRef: card }}
-            live={playing && "preview"}
-            config={config}
-          />
-          {animated && (
-            <button className="playGif" onClick={() => setPlaying(!playing)}>
-              <span aria-hidden="true">{playing ? "Ⅱ" : "▶"}</span>
-              {playing ? "Pause GIF" : "Play GIF"}
-            </button>
-          )}
-        </div>
-        <div className="options">
-          <h3>Your card</h3>
-          <div className="sizes" role="group" aria-label="Card size">
-            {Object.entries(sizes).map(([id, option]) => (
-              <button
-                key={id}
-                aria-pressed={size === id}
-                onClick={() => update({ ...config, size: id })}
-              >
-                <i
-                  style={{ aspectRatio: option.width + "/" + option.height }}
-                />
-                <b>{option.title}</b>
-                <small>{option.hint}</small>
-              </button>
-            ))}
-          </div>
-          <p>
-            {pixels(sizes[size])} · {animated ? "PNG / GIF / video" : "PNG"}
-          </p>
-          <div className="subhead">
-            Background <span>{scenes[scene]}</span>
-          </div>
-          <div className="sceneTabs" role="tablist" aria-label="Backgrounds">
-            {["Color", "Monochrome"].map((name) => (
-              <button
-                key={name}
-                role="tab"
-                id={"tab-" + name}
-                aria-selected={tab === name}
-                aria-controls="backgrounds"
-                onClick={() => setTab(name)}
-              >
-                {name}
-                <small>
-                  {Object.keys(scenes).filter((id) => inTab(id, name)).length}
-                </small>
-              </button>
-            ))}
-          </div>
-          <div
-            key={tab}
-            className="swatches"
-            role="tabpanel"
-            id="backgrounds"
-            aria-labelledby={"tab-" + tab}
-          >
-            {Object.entries(scenes)
-              .filter(([id]) => inTab(id, tab))
-              .map(([id, title]) => (
-                <button
-                  key={id}
-                  title={title}
-                  aria-label={title}
-                  aria-pressed={scene === id}
-                  onClick={() => {
-                    setPlaying(false);
-                    update({ ...config, scene: id });
-                  }}
-                >
-                  <Background scene={id} color={color} thumb />
-                  {scene === id && <Glyph>{"✓"}</Glyph>}
-                </button>
-              ))}
-          </div>
-          <div className="subhead">
-            Tagline{" "}
-            <label className="ideas">
-              Ideas <Glyph>{"▾"}</Glyph>
-              <select
-                aria-label="Tagline ideas"
-                value=""
-                onChange={(e) => update({ ...config, name: e.target.value })}
-              >
-                <option disabled value="">
-                  Choose a tagline
-                </option>
-                {ideas.map((line) => (
-                  <option key={line}>{line}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <input
-            placeholder="My year in AI"
-            aria-label="Card caption"
-            value={name}
-            maxLength={40}
-            onChange={(e) => update({ ...config, name: e.target.value })}
-          />
-          <div className="subhead">
-            Accent color
-            <label className="matchColor">
-              <input
-                type="checkbox"
-                checked={match}
-                onChange={() => update({ ...config, match: !match })}
-              />
-              Match wallpaper
-            </label>
-          </div>
-          <div className="colors">
-            {Object.entries(colors).map(([c, title]) => (
-              <button
-                aria-label={"Accent " + title}
-                aria-pressed={!match && color === c}
-                title={title}
-                key={c}
-                onClick={() => update({ ...config, color: c, match: false })}
-                style={{ background: c }}
-              >
-                {!match && color === c && <Glyph>{"✓"}</Glyph>}
-              </button>
-            ))}
-          </div>
-          <div className="subhead">
-            Activity{" "}
-            <Range
-              range={range}
-              onChange={(range) => update({ ...config, range })}
-            />
-          </div>
-          <div className="subhead">
-            {timed ? (
-              <label className="ideas">
-                {showTiming ? "Time of day" : "Monthly"}
-                <Glyph>{"▾"}</Glyph>
-                <select
-                  aria-label="Card chart"
-                  value={showTiming ? "time" : "month"}
-                  onChange={(e) =>
-                    update({ ...config, timing: e.target.value === "time" })
-                  }
-                >
-                  <option value="month">Monthly usage</option>
-                  <option value="time">Time of day</option>
-                </select>
-              </label>
-            ) : (
-              "Monthly"
-            )}{" "}
-            {showTiming ? (
-              <small>Device time · {s.year}</small>
-            ) : (
-              <ChartControls config={config} update={update} />
-            )}
-          </div>
-          <div className="checks">
-            {fields.map((k) => (
-              <label key={k}>
-                <input
-                  type="checkbox"
-                  checked={show(k)}
-                  disabled={show(k) && visible.length === 1}
-                  onChange={() =>
-                    update({
-                      ...config,
-                      visible: show(k)
-                        ? visible.filter((f) => f !== k)
-                        : [...visible, k],
-                    })
-                  }
-                />
-                {showTiming && k === "Monthly usage" ? "Time of day" : k}
-              </label>
-            ))}
-          </div>
-          <ShareActions
-            card={card}
-            scene={scene}
-            color={color}
-            design={
-              size +
-              JSON.stringify([{ ...config, size: undefined }, mode, filter])
-            }
-            s={s}
-            visible={visible}
-            size={size}
-            setSize={(size) => update({ ...config, size })}
-          />
-        </div>
-      </div>
-    </Modal>
-  );
-}
 function StartOptions({ year, empty, connect, quick }) {
   const [copied, setCopied] = useState(false);
   const input = useRef();
@@ -977,12 +713,7 @@ function App() {
     [filter, data, empty],
   );
   const example = useMemo(() => analyze(sampleUsage(), year), []);
-  const [narrow, setNarrow] = useState(small.matches);
-  useEffect(() => {
-    const change = () => setNarrow(small.matches);
-    small.addEventListener("change", change);
-    return () => small.removeEventListener("change", change);
-  }, []);
+  const narrow = useMedia("(max-width: 720px)");
   function store(entries) {
     const next = { ...saved, [year]: entries };
     if (!Object.keys(entries).length) delete next[year];
@@ -1256,16 +987,13 @@ function App() {
         />
       )}
       {modal === "edit" && s && (
-        <Editor
-          mode={mode}
-          {...{
-            s,
-            config,
-            update,
-            filter,
-            close: () => open(""),
-          }}
-        />
+        <Modal
+          className="editorModal"
+          aria-label="Customize your card"
+          close={() => open("")}
+        >
+          <Editor {...{ mode, s, config, update, filter }} />
+        </Modal>
       )}
     </>
   );

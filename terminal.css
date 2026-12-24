@@ -126,9 +126,7 @@ dialog,
 .toolbar label,
 .range label,
 .chartControls button,
-.chartControls button + button,
-.swatches button,
-.colors button {
+.chartControls button + button {
   border-radius: 0;
 }
 .panel,
@@ -181,43 +179,24 @@ h2 > .glyph,
 .toolbar label,
 .toolbar button,
 header button,
-.connect button,
-.options > button {
+.connect button {
   background: transparent;
   border-color: transparent;
   padding-inline: 7px;
   gap: 8px;
 }
-:is(
-  .toolbar label,
-  .toolbar button,
-  header button,
-  .connect button,
-  .options > button
-):before {
+:is(.toolbar label, .toolbar button, header button, .connect button):before {
   content: "[";
   color: #888582;
 }
-:is(
-  .toolbar label,
-  .toolbar button,
-  header button,
-  .connect button,
-  .options > button
-):after {
+:is(.toolbar label, .toolbar button, header button, .connect button):after {
   content: "]";
   color: #888582;
 }
-:is(
-  .toolbar label,
-  .toolbar button,
-  header button,
-  .connect button,
-  .options > button
-):hover {
+:is(.toolbar label, .toolbar button, header button, .connect button):hover {
   background: #262524;
 }
-:is(.toolbar button, .connect button, .options > button).primary {
+:is(.toolbar button, .connect button).primary {
   background: var(--accent);
   color: #161210;
   font-weight: 600;
@@ -253,16 +232,6 @@ header button,
 .source button:first-child:hover {
   border-color: var(--accent);
 }
-.swatches .glyph {
-  position: absolute;
-  right: 1px;
-  bottom: 1px;
-  background: #0e0e0e;
-  padding: 3px;
-}
-.colors .glyph {
-  color: black;
-}
 input[type="checkbox"] {
   appearance: none;
   background: none;
@@ -286,9 +255,6 @@ h3:before {
 }
 .close {
   padding: 7px;
-}
-.options .primary {
-  width: 100%;
 }
 .grid i,
 .legend i {
@@ -496,8 +462,7 @@ article .mini .glyph {
 article .grid i:before {
   transform: scale(1.38, 0.72);
 }
-input[type="checkbox"]:focus-visible,
-.ideas:focus-within {
+input[type="checkbox"]:focus-visible {
   outline: 1px dashed var(--accent);
 }
 button:focus-visible {
@@ -716,10 +681,6 @@ article > footer.cardDomain {
   margin-left: 6px;
   padding: 4px 8px;
 }
-.swatches {
-  max-height: 210px;
-  overflow: auto;
-}
 .quick code {
   display: block;
   padding: 10px 12px;
@@ -807,23 +768,6 @@ article > footer.cardDomain {
   .skillLink[href="/skill.md"] {
     display: none;
   }
-}
-.options .colors {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 27px);
-  gap: 10px;
-}
-.colors button[aria-pressed="true"] {
-  outline: 2px solid #f4efe7;
-  outline-offset: 2px;
-}
-.matchColor {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  font-size: 12px;
-  cursor: pointer;
 }
 .quick > .primary + small {
   margin-bottom: 8px;

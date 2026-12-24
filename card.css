@@ -300,125 +300,6 @@
 .close {
   z-index: 4;
 }
-.preview {
-  width: min(470px, 46vw);
-  aspect-ratio: auto;
-  overflow: visible;
-  box-shadow: none;
-  border-radius: 0;
-  display: grid;
-  place-items: center;
-}
-.preview .playGif {
-  margin-top: 14px;
-  gap: 9px;
-  padding: 0 18px;
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--panel);
-}
-.preview .playGif:hover {
-  color: var(--panel);
-  background: var(--accent);
-}
-.preview .cardFrame {
-  box-shadow: 0 0 0 1px #333;
-}
-.preview .cardFrame.post {
-  width: min(100%, 66vh);
-}
-.preview .cardFrame.story {
-  width: min(100%, 46vh);
-}
-.options {
-  width: 330px;
-}
-.sizes {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-top: 14px;
-}
-.sizes button {
-  display: grid;
-  grid-template-rows: 30px auto auto;
-  justify-items: center;
-  align-items: center;
-  gap: 2px;
-  height: auto;
-  padding: 10px 4px 8px;
-  background: transparent;
-  border: 1px dashed var(--border);
-}
-.sizes i {
-  height: 24px;
-  border-radius: 0;
-  background: none;
-  border: 1px solid #858178;
-}
-.sizes button:nth-child(2) i {
-  height: 18px;
-}
-.sizes b {
-  font-weight: 500;
-}
-.sizes small {
-  font-size: 10px;
-}
-.sizes button[aria-pressed="true"] {
-  border: 1px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-}
-.sizes button[aria-pressed="true"] i {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
-}
-.shareActions {
-  position: sticky;
-  bottom: 0;
-  z-index: 3;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 14px;
-  padding: 12px 0;
-  background: var(--panel);
-  border-top: 1px dashed var(--border);
-}
-.shareActions button {
-  padding: 0 8px;
-  gap: 8px;
-  font-size: 12px;
-  white-space: nowrap;
-}
-.shareActions .primary {
-  margin: 0;
-}
-.shareActions svg {
-  width: 14px;
-  height: 14px;
-  flex: none;
-}
-.shareActions p {
-  grid-column: 1/-1;
-  min-height: 20px;
-  margin: 0;
-  font-size: 12px;
-}
-.shareActions a {
-  color: var(--accent);
-  white-space: nowrap;
-}
-@media (max-width: 720px) {
-  .editor {
-    align-items: stretch;
-    padding-top: 20px;
-  }
-  .preview,
-  .options {
-    width: min(82vw, 420px);
-  }
-}
 
 /* Phones */
 .sendToLaptop {
@@ -570,10 +451,6 @@ a.button {
   flex-wrap: nowrap;
   white-space: nowrap;
 }
-.swatches button {
-  height: auto;
-  aspect-ratio: 2;
-}
 .cardFrame article.story {
   gap: 7px;
 }
@@ -612,23 +489,21 @@ a.button {
   object-fit: fill;
   background: none;
 }
-.sceneTabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin-bottom: 8px;
+/* A single month prints its value, which has to stay clear of the heading. */
+.cardFrame .columns em {
+  top: -12px;
+  line-height: 11px;
 }
-.sceneTabs button {
-  gap: 7px;
-  background: transparent;
-  border: 1px dashed var(--border);
-  color: var(--muted);
+.cardFrame .plot:has(em) {
+  margin-top: 18px;
 }
-.sceneTabs button[aria-selected="true"] {
-  border: 1px solid var(--accent);
-  color: inherit;
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
+/* The time of day is taller than the monthly chart it replaces. */
+.cardFrame article.wide .timing > div {
+  margin: 3px 0;
 }
-.sceneTabs small {
-  font-size: 11px;
-  opacity: 0.7;
+.cardFrame article.wide .activity:has(.period:not(.yearly)) ~ .timing > div {
+  margin: 1px 0;
+}
+.cardFrame article.wide .timing h2 {
+  margin-bottom: 2px;
 }

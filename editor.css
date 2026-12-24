@@ -1,0 +1,623 @@
+/* The card editor. The card stays in full view and only the open tab can ever scroll. */
+.editorModal {
+  width: min(1120px, 96vw);
+  height: min(820px, 94dvh);
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+}
+.editorModal .inner {
+  height: 100%;
+  padding: 0;
+}
+.editorModal .inner:is(:before, :after) {
+  content: none;
+}
+.editorModal .close {
+  top: 14px;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+}
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(370px, 38vw, 410px);
+  height: 100%;
+}
+
+/* One choice out of a few */
+.segments {
+  display: flex;
+  border: 1px solid var(--border);
+}
+.segments button {
+  flex: 1;
+  height: 34px;
+  padding: 0 12px;
+  gap: 7px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+}
+.segments button + button {
+  border-left: 1px solid var(--border);
+}
+.segments button:hover {
+  color: inherit;
+  background: #222223;
+}
+.segments small {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.segments .glyph {
+  color: inherit;
+}
+.editor button[aria-pressed="true"],
+.editorTabs button[aria-selected="true"] {
+  color: #f3f2ee;
+  background: color-mix(in srgb, var(--accent) 17%, transparent);
+}
+.segments button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* The card */
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+  padding: 18px 28px;
+  background: #0b0b0c;
+  border-right: 1px dashed var(--border);
+}
+.stage .segments button {
+  min-width: 96px;
+}
+.shape {
+  height: 15px;
+  border: 1px solid currentColor;
+}
+.stage .segments button:nth-child(2) .shape {
+  height: 11px;
+}
+.fit {
+  position: relative;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+.fit .cardFrame {
+  --ratio: 0.8;
+  width: min(100cqw, 100cqh * var(--ratio));
+  box-shadow: 0 0 0 1px #333;
+  cursor: pointer;
+}
+.fit .cardFrame.wide {
+  --ratio: 1.7777;
+}
+.fit .cardFrame.story {
+  --ratio: 0.5625;
+}
+/* The tooltips would get in the way of picking a part. */
+.fit [data-tip] {
+  pointer-events: none;
+}
+.spot {
+  position: absolute;
+  pointer-events: none;
+  outline: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.spot span {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #161210;
+  background: var(--accent);
+}
+.stageBar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 34px;
+}
+.stageBar button {
+  height: 34px;
+  min-width: 92px;
+  font-size: 12px;
+}
+
+/* The settings */
+.editorPanel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.editorPanel h3 {
+  padding: 20px 20px 16px;
+}
+.editorTabs {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 0.9fr 1fr;
+  flex: none;
+  border-block: 1px solid var(--border);
+}
+.editorTabs button {
+  display: block;
+  min-width: 0;
+  height: auto;
+  padding: 10px 6px 9px;
+  font-size: 13px;
+  color: #cfccc6;
+  background: transparent;
+  border: 0;
+  box-shadow: inset 0 -2px transparent;
+}
+.editorTabs button + button {
+  border-left: 1px solid var(--border);
+}
+.editorTabs button:hover {
+  background: #222223;
+}
+.editorTabs button:focus-visible {
+  outline-offset: -2px;
+}
+.editorTabs button[aria-selected="true"] {
+  box-shadow: inset 0 -2px var(--accent);
+}
+.editorTabs small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editorTabs button[aria-selected="true"] small {
+  color: var(--accent);
+}
+.editorBody {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 20px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: #4a4947 transparent;
+}
+.editorBody h4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 20px;
+  margin: 18px 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.editorBody h4:first-child {
+  margin-top: 0;
+}
+.editorBody output {
+  color: var(--accent);
+}
+.editorBody .hint {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.editorBody .hint:empty {
+  display: none;
+}
+.editorBody .link {
+  height: 20px;
+  padding: 0;
+  font-size: 12px;
+  color: var(--accent);
+  background: none;
+  border: 0;
+}
+.editorBody .link:hover {
+  text-decoration: underline;
+}
+
+/* Background */
+.galleryBar {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pager span {
+  min-width: 36px;
+  text-align: center;
+  color: #d7d4ce;
+}
+.pager button {
+  width: 40px;
+  height: 36px;
+  padding: 0 0 3px;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: var(--accent);
+}
+.pager button:hover {
+  color: #161210;
+  background: var(--accent);
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  /* The last page may be shorter, but nothing below it should move. */
+  grid-template-rows: repeat(4, auto);
+  gap: 6px;
+}
+.swatches button {
+  height: auto;
+  aspect-ratio: 2;
+  padding: 0;
+  overflow: hidden;
+  background: #101011;
+}
+.swatches :is(img, canvas) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.swatches button:hover {
+  border-color: #a5a29b;
+}
+.swatches button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.colors {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+.colors button {
+  height: 26px;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 600;
+  border: 0;
+}
+.editor .colors button {
+  color: #161210;
+}
+.colors button:hover {
+  filter: brightness(1.12);
+}
+.colors button[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px #f4efe7;
+}
+
+/* Months */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.chips button {
+  flex: 1 0 auto;
+  height: 32px;
+  padding: 0 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.chips button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.monthStrip {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  border: 1px solid var(--border);
+  user-select: none;
+  /* Sideways swipes pick months, the rest still scrolls. */
+  touch-action: pan-y;
+}
+.monthStrip button {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 7px;
+  height: 104px;
+  padding: 8px 0 7px;
+  font-size: 11px;
+  letter-spacing: -0.3px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+}
+.monthStrip button:hover {
+  background: #222223;
+}
+.monthStrip .bar {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-bottom: 1px solid #45433f;
+}
+.monthStrip b {
+  width: 58%;
+  min-height: 2px;
+  background: #5b5956;
+}
+.monthStrip button[aria-pressed="true"] b {
+  background: var(--accent);
+}
+.monthStrip .first,
+.monthStrip .last {
+  cursor: ew-resize;
+}
+.monthStrip .first {
+  box-shadow: inset 2px 0 var(--accent);
+}
+.monthStrip .last {
+  box-shadow: inset -2px 0 var(--accent);
+}
+.monthStrip .first.last {
+  cursor: pointer;
+  box-shadow:
+    inset 2px 0 var(--accent),
+    inset -2px 0 var(--accent);
+}
+.emptyPanel button {
+  height: 34px;
+}
+
+/* Stats */
+.check {
+  gap: 9px;
+  min-height: 34px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.monthStrip ~ .check {
+  margin-top: 10px;
+}
+.checks .check {
+  border-bottom: 1px dashed var(--border);
+}
+.checks .check:hover {
+  background: #1b1b1c;
+}
+.check small {
+  margin-left: auto;
+}
+.check:has(:disabled) {
+  cursor: default;
+}
+
+/* Text */
+.editorBody input#tagline {
+  height: 42px;
+  margin: 0;
+  background: #0f0f10;
+}
+.ideas {
+  display: grid;
+  gap: 6px;
+}
+.ideas button {
+  justify-content: start;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 400;
+}
+.ideas button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+/* Share */
+.editorShare {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  flex: none;
+  padding: 14px 20px 10px;
+  border-top: 1px solid var(--border);
+}
+.editorShare .segments button {
+  height: 40px;
+}
+.shareActions {
+  display: contents;
+}
+.shareActions .primary {
+  height: 42px;
+}
+.editorShare:not(:has(.segments)) .primary,
+.shareActions > :is(div, p) {
+  grid-column: 1/-1;
+}
+.shareActions > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.shareActions > div button {
+  height: 36px;
+  padding: 0 4px;
+  gap: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.shareActions svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.shareActions p {
+  min-height: 20px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 20px;
+}
+.shareActions p:not([role="alert"]) {
+  color: var(--muted);
+}
+.shareActions a {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* Low windows: less air, so every tab still fits. */
+@media (max-height: 799px) {
+  .swatches {
+    grid-template-rows: repeat(3, auto);
+  }
+  .editorPanel h3 {
+    padding-block: 15px 12px;
+  }
+  .editorModal .close {
+    top: 7px;
+  }
+  .editorBody {
+    padding-block: 12px;
+  }
+  .editorBody h4 {
+    margin-top: 13px;
+  }
+  .monthStrip button {
+    height: 82px;
+  }
+  .editorBody:has(.monthStrip ~ .monthStrip) .monthStrip button {
+    height: 66px;
+  }
+  .checks .check {
+    min-height: 27px;
+  }
+  .stage {
+    gap: 12px;
+    padding-block: 14px;
+  }
+}
+
+/* Phones: the card on top, its settings below. */
+@media (max-width: 720px) {
+  .editorModal {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+  }
+  .editor {
+    display: flex;
+    flex-direction: column;
+  }
+  .stage {
+    position: relative;
+    flex: none;
+    height: 37dvh;
+    gap: 10px;
+    padding: 8px 14px 10px;
+    border-right: 0;
+  }
+  .stage .segments {
+    align-self: start;
+  }
+  .stage .segments button {
+    min-width: 0;
+    padding: 0 9px;
+  }
+  /* Play moves up between the sizes and the close button. */
+  .stageBar {
+    position: absolute;
+    top: 8px;
+    right: 52px;
+    height: 36px;
+  }
+  .stageBar button {
+    min-width: 0;
+    height: 36px;
+  }
+  .stageBar small {
+    display: none;
+  }
+  .editorModal .close {
+    top: 8px;
+    right: 8px;
+  }
+  .editorPanel {
+    flex: 1;
+  }
+  .editorPanel h3 {
+    display: none;
+  }
+  .editorTabs button {
+    padding: 8px 4px 7px;
+    font-size: 12px;
+  }
+  .editorTabs small {
+    font-size: 10px;
+  }
+  .editorBody {
+    padding: 14px;
+  }
+  .swatches {
+    grid-template-rows: repeat(3, auto);
+  }
+  .colors button {
+    height: 30px;
+  }
+  .monthStrip button {
+    height: 92px;
+    padding-inline: 0;
+    font-size: 10px;
+  }
+  /* 16px keeps iPhones from zooming in on the field. */
+  .editorBody input#tagline {
+    font-size: 16px;
+  }
+  .editorShare {
+    padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+  }
+  .shareActions .idle {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .stage .shape,
+  .galleryBar small,
+  .shareActions > div :is(svg, .glyph) {
+    display: none;
+  }
+}
+/* Phones on their side have no room for a fixed footer. */
+@media (max-height: 520px) {
+  .editorPanel {
+    overflow: hidden auto;
+    scrollbar-width: thin;
+  }
+  .editorBody {
+    flex: none;
+    overflow: visible;
+  }
+}

@@ -13,6 +13,7 @@ try {
       (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined),
   });
   const p = await browser.newPage({ viewport: { width: 1440, height: 1050 } });
+  p.setDefaultTimeout(8000);
   p.on("pageerror", (e) => errors.push(e));
   p.on("console", (m) => m.type() === "error" && console.log(m.text()));
   await p.goto(server.resolvedUrls.local[0], { waitUntil: "networkidle" });
@@ -110,6 +111,36 @@ try {
       },
     });
   });
+  // The slow exports run next to the other checks, each on a page of its own.
+  const usage = await p.evaluate(() => localStorage.wrapped);
+  async function exported(format) {
+    const page = await browser.newPage({
+      viewport: { width: 1440, height: 1050 },
+    });
+    page.on("pageerror", (e) => errors.push(e));
+    await page.addInitScript((usage) => {
+      localStorage.wrapped = usage;
+      localStorage.design = JSON.stringify({
+        scene: "kyoto-dusk",
+        size: "story",
+      });
+    }, usage);
+    await page.goto(server.resolvedUrls.local[0]);
+    await page.getByText("Customize", { exact: true }).click();
+    await page
+      .getByLabel("File type")
+      .getByRole("button", { name: format })
+      .click();
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 60000 }),
+      page.getByText("Download " + format, { exact: true }).click(),
+    ]);
+    const file = await readFile(await download.path());
+    await page.close();
+    return file;
+  }
+  const animations = Promise.all([exported("GIF"), exported("video")]);
+  animations.catch(() => {}); // reported where it is awaited
   await p.reload();
   await p.getByLabel("Monthly metric").selectOption("Active days");
   await p
@@ -152,58 +183,110 @@ try {
     await p.locator("dialog article footer").innerText(),
     "tokenflex.codes",
   );
-  await p
-    .locator(".options")
-    .getByLabel("Start month", { exact: true })
-    .selectOption("11");
-  assert.equal(await p.locator("dialog article .grid i").count(), 31);
-  await p
-    .locator(".options")
-    .getByLabel("Start month", { exact: true })
-    .selectOption("7");
-  await square(p.locator("dialog article .grid i"));
-  await p.locator(".options").getByLabel("Monthly End month").selectOption("8");
-  assert.equal(await p.locator("dialog article .point").count(), 1);
-  await p
-    .locator(".options")
-    .getByLabel("Monthly End month")
-    .selectOption("11");
+  const tab = (name) => p.getByRole("tab", { name }).click();
+  const month = (name, strip = "Months on your card") =>
+    p
+      .getByRole("group", { name: strip })
+      .getByRole("button", { name: new RegExp("^" + name) });
+  const cells = p.locator("dialog article .grid i");
+  const points = p.locator("dialog article .point");
+  // The page has different months for its two charts, and so does the card.
+  await tab(/^Months/);
+  await month("Dec", "Activity months").click();
+  assert.equal(await cells.count(), 31);
+  assert.equal(await points.count(), 4);
+  // A second click extends the first one.
+  await month("Aug", "Activity months").click();
+  assert.equal(await cells.count(), 153);
+  await square(cells);
+  await month("Sep", "Monthly usage months").click();
+  assert.equal(await points.count(), 1);
+  await p.getByRole("checkbox", { name: "Same months" }).check();
+  assert.equal(await points.count(), 5);
+  await p.getByRole("button", { name: "Full year" }).click();
+  assert.equal(await cells.count(), 365);
+  assert.equal(await points.count(), 12);
+  // Dragging an end of the selection moves it.
+  const [from, to] = [
+    await month("Jan").boundingBox(),
+    await month("Aug").boundingBox(),
+  ];
+  await p.mouse.move(from.x + 5, from.y + 20);
+  await p.mouse.down();
+  await p.mouse.move(to.x + 5, to.y + 20, { steps: 6 });
+  await p.mouse.up();
+  assert.equal(await cells.count(), 153);
+  assert.equal(await points.count(), 5);
   assert.equal(await p.locator("dialog article .rank").count(), 3);
-  await p.getByLabel("Card chart").selectOption("time");
+  // A click on the card opens the settings of that part.
+  await p.locator("dialog article .models").click();
+  const style = p.getByRole("group", { name: "Chart style" });
+  await style.getByRole("button", { name: "Time of day" }).click();
   assert.equal(await p.locator("dialog article .timing>div").count(), 4);
-  await p.getByLabel("Card chart").selectOption("month");
+  await style.getByRole("button", { name: "Line" }).click();
   assert.ok(
     await p
       .locator("dialog article")
       .evaluate((el) => el.scrollHeight === el.clientHeight),
   );
-  await p.getByRole("tab", { name: "Color" }).click();
-  assert.equal(await p.locator(".swatches button").count(), 36);
+  // Nothing in the editor scrolls, on a large screen or a small laptop, even with
+  // separate months for both charts.
+  await tab(/^Months/);
+  await p.getByRole("checkbox", { name: "Same months" }).uncheck();
+  for (const height of [680, 1050]) {
+    await p.setViewportSize({ width: 1280, height });
+    for (const name of [/^Background/, /^Months/, /^Stats/, /^Text/]) {
+      await tab(name);
+      if (name.test("Months"))
+        await month("Oct", "Monthly usage months").click();
+      assert.deepEqual(
+        await p
+          .locator("dialog, dialog .editor *:not(.cardFrame *)")
+          .evaluateAll((all) =>
+            all
+              .filter(
+                (el) =>
+                  el.scrollHeight > el.clientHeight + 1 &&
+                  /auto|scroll/.test(getComputedStyle(el).overflowY),
+              )
+              .map((el) => el.className),
+          ),
+        [],
+        height + " " + name,
+      );
+    }
+  }
+  await p.setViewportSize({ width: 1440, height: 1050 });
+  await tab(/^Background/);
+  // It opened on the line art the page was showing.
+  const type = p.getByRole("group", { name: "Background type" });
+  await type.getByRole("button", { name: "Color" }).click();
+  const swatches = p.locator(".swatches button");
+  assert.equal(await swatches.count(), 12);
+  const names = new Set();
+  for (let i = 0; i < 3; i++) {
+    for (const label of await swatches.evaluateAll((all) =>
+      all.map((el) => el.ariaLabel),
+    ))
+      names.add(label);
+    await p.getByRole("button", { name: "Next backgrounds" }).click();
+  }
+  assert.equal(names.size, 36);
   await p.getByRole("button", { name: "Kyoto dusk" }).click();
-  await p.getByLabel("Tagline ideas").selectOption({ index: 1 });
-  assert.equal(await p.locator("dialog article .grid i").count(), 153);
+  await tab(/^Text/);
+  await p.getByRole("button", { name: "I came. I saw. I prompted." }).click();
+  assert.equal(await cells.count(), 153);
   assert.equal(
     await p.locator("dialog article .caption").innerText(),
     "I came. I saw. I prompted.",
   );
+  await tab(/^Stats/);
   await p.getByRole("checkbox", { name: "Requests" }).uncheck();
   const download = p.waitForEvent("download", { timeout: 8000 });
   await p.getByText("Download PNG").click();
   const png = await readFile(await (await download).path());
   assert.equal(png.readUInt32BE(16), 1080);
   assert.equal(png.readUInt32BE(20), 1920);
-  const animation = p.waitForEvent("download", { timeout: 40000 });
-  await p.getByText("Download GIF").click();
-  const gif = await readFile(await (await animation).path());
-  assert.equal(gif.toString("ascii", 0, 6), "GIF89a");
-  assert.deepEqual([gif.readUInt16LE(6), gif.readUInt16LE(8)], [1080, 1920]);
-  const clip = p.waitForEvent("download", { timeout: 60000 });
-  await p.getByText("Download video").click();
-  const video = await readFile(await (await clip).path());
-  assert.ok(
-    video.toString("latin1", 4, 8) === "ftyp" ||
-      video.readUInt32BE(0) === 0x1a45dfa3,
-  );
   const context = p.context();
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await context.route(/x\.com|instagram\.com/, (route) =>
@@ -275,6 +358,13 @@ try {
     .waitFor({ timeout: 2500 });
   assert.equal(await p.locator("main > .insights .timing").count(), 0);
   assert.equal(await p.locator(".leaders b").first().innerText(), "Test");
+  const [gif, video] = await animations;
+  assert.equal(gif.toString("ascii", 0, 6), "GIF89a");
+  assert.deepEqual([gif.readUInt16LE(6), gif.readUInt16LE(8)], [1080, 1920]);
+  assert.ok(
+    video.toString("latin1", 4, 8) === "ftyp" ||
+      video.readUInt32BE(0) === 0x1a45dfa3,
+  );
   await browser.close();
   assert.deepEqual(errors, []);
 } finally {

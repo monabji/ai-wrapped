@@ -38,7 +38,7 @@ A dashboard with your total tokens, active days, longest streak, monthly usage a
 
 A card in three sizes that you can save as a PNG, GIF or video. You can change the background, tagline and accent color.
 
-![Card editor with size, background, tagline and color options](docs/card.png)
+![Card editor with a preview, a month picker and tabs for background, stats and text](docs/card.png)
 
 The screenshots use made-up data.
 

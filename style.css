@@ -12,6 +12,10 @@
     monospace;
   color: #f3f2ee;
 }
+/* The page keeps its width while a dialog hides its scrollbar. */
+html {
+  scrollbar-gutter: stable;
+}
 body:has(dialog[open]) {
   overflow: hidden;
 }
@@ -67,7 +71,6 @@ h2,
 label,
 .legend,
 .provider,
-.colors,
 .mini,
 .mini span,
 .source {
@@ -441,42 +444,6 @@ input:not([type="checkbox"], [hidden]) {
   color: #ff9875;
   overflow-wrap: anywhere;
 }
-.editor {
-  display: flex;
-  gap: 30px;
-  align-items: center;
-}
-.preview {
-  width: min(350px, 43vw, 46vh);
-  aspect-ratio: 9/16;
-  overflow: hidden;
-  border-radius: 8px;
-  box-shadow: 0 0 0 1px #333;
-}
-.options {
-  width: 240px;
-}
-.options label {
-  gap: 10px;
-  height: 32px;
-  cursor: pointer;
-}
-.options .primary {
-  margin-top: 18px;
-  width: 100%;
-}
-.colors {
-  gap: 12px;
-  margin: 6px 0 15px;
-}
-.colors button {
-  width: 27px;
-  height: 27px;
-  border: none;
-  border-radius: 50%;
-  padding: 0;
-  color: #111;
-}
 input[type="checkbox"] {
   width: 17px;
   height: 17px;
@@ -662,18 +629,8 @@ article .plot {
     font-size: 12px;
     gap: 6px;
   }
-  .editor {
-    flex-direction: column;
-    gap: 18px;
-  }
-  .preview {
-    width: min(72vw, 32vh);
-  }
   .inner {
     padding: 28px 18px;
-  }
-  .options {
-    width: 76vw;
   }
   .source small {
     font-size: 10px;
@@ -723,9 +680,7 @@ article .metrics > div {
   }
 }
 .range,
-.range label,
-.subhead,
-.ideas {
+.range label {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -735,8 +690,7 @@ article .metrics > div {
   font-weight: 400;
   color: var(--muted);
 }
-.range label,
-.ideas {
+.range label {
   position: relative;
   cursor: pointer;
 }
@@ -747,8 +701,7 @@ article .metrics > div {
   color: #d4d3d2;
   height: 27px;
 }
-.range label:focus-within,
-.ideas:focus-within {
+.range label:focus-within {
   outline: 1px solid var(--accent);
 }
 .range label:hover {
@@ -767,87 +720,12 @@ article .caption {
   font-size: 16px;
   line-height: 20px;
 }
-.options {
-  width: 300px;
-}
-.options p {
-  margin: 4px 0 14px;
-}
-.subhead {
-  justify-content: space-between;
-  color: #d7d6d3;
-  font-size: 13px;
-  margin: 6px 0;
-}
-.subhead span,
-.ideas {
-  font-size: 12px;
-  color: var(--muted);
-}
-.options .range label {
-  height: 26px;
-  gap: 4px;
-}
-.options .ideas {
-  height: 23px;
-  gap: 4px;
-  color: var(--accent);
-}
-.swatches,
-.checks {
-  display: grid;
-  gap: 6px;
-  grid-template-columns: repeat(3, 1fr);
-}
-.swatches button {
-  position: relative;
-  overflow: hidden;
-  padding: 0;
-  height: 45px;
-  border-radius: 5px;
-  background: #101011;
-}
-.swatches img,
-.swatches canvas {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  mask: none;
-  position: static;
-  z-index: auto;
-}
-.swatches button[aria-pressed="true"] {
-  outline: 2px solid var(--accent);
-  outline-offset: 0;
-}
-.checks {
-  grid-template-columns: 1fr 1fr;
-  gap: 0;
-  font-size: 12px;
-}
-.checks label {
-  height: 28px;
-  gap: 7px;
-}
-.options .colors {
-  margin: 0 0 14px;
-}
-@media (min-width: 721px) {
-  .preview {
-    position: sticky;
-    top: 12px;
-    align-self: flex-start;
-  }
-}
 @media (max-width: 720px) {
   header .status {
     z-index: 1;
     background: #101011c9;
     padding: 3px 6px;
     border-radius: 5px;
-  }
-  .options {
-    width: min(78vw, 340px);
   }
   .activity h2 {
     flex-wrap: wrap;
@@ -864,13 +742,6 @@ article .caption {
   }
   .range label {
     padding: 2px 4px;
-  }
-
-  .checks {
-    font-size: 11px;
-  }
-  .checks label {
-    gap: 5px;
   }
 }
 article .title {
@@ -1044,12 +915,6 @@ article .panel {
   main > :not(.hero) .point {
     width: 6px;
     height: 6px;
-  }
-  .options .chartControls button {
-    padding: 0 4px;
-  }
-  .options .range label {
-    gap: 1px;
   }
   article .plot {
     margin-left: 35px;
