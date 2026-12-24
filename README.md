@@ -16,7 +16,7 @@ On Windows PowerShell, use `irm` in place of `curl -fsSL`.
 
 The command finds the coding tools you use, reads their usage and opens the site with your numbers loaded. It sends no chats. These work in the terminal, in editors, in the Claude and Codex desktop apps and through T3 Code:
 
-- Claude Code, Codex, Grok Build (formerly Cursor), Gemini CLI, Antigravity, OpenCode, Mistral Vibe and Grok CLI
+- Claude Code, Codex, Grok Build (formerly Cursor), Grok Bot, Gemini CLI, Antigravity, OpenCode, Mistral Vibe and Grok CLI
 - GitHub Copilot, Cline, Roo Code, Kilo Code and Zed
 - Amp, Droid, Goose, Kimi Code, Qwen Code, Pi, OpenClaw, Hermes and Muse Code
 
@@ -28,7 +28,7 @@ Antigravity, OpenCode, Goose, Hermes, Zed and parts of Copilot, Kilo Code and Op
 
 If you don't have Node, click **Choose folder** on the site and pick `.claude`, `.codex`, `.gemini`, `.vibe` or `.grok`.
 
-Grok Build keeps your usage online. If you are signed in to the app, the command asks cursor.com for it. Newer versions of the app encrypt that login, and the command doesn't try to unlock it. In that case it tells you to download the CSV from [your dashboard](https://cursor.com/dashboard/usage) and click **Import usage**. That also works for usage files from other tools.
+Grok Build and Grok Bot keep your usage online, in one account. If you are signed in to Grok Build, the command asks cursor.com for it. Newer versions of the app encrypt that login, and the command doesn't try to unlock it. In that case it tells you to download the CSV from [your dashboard](https://cursor.com/dashboard/usage) and click **Import usage**. Since October 2026 that file can lack Grok Bot and accounts on the shared Grok subscription. Importing also works for usage files from other tools.
 
 ## What you get
 
