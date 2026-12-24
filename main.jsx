@@ -1089,14 +1089,6 @@ function App() {
           <Brand />
           <a
             className="skillLink"
-            href="https://monabji.github.io/manav-portfolio/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            [ creator ]
-          </a>
-          <a
-            className="skillLink"
             href="/skill.md"
             target="_blank"
             rel="noreferrer"
