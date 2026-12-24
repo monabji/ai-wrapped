@@ -781,7 +781,7 @@ async function grokBuildLocal({ year, rows, notes }) {
     [...env("GROK_HOME"), ...roots.map((root) => join(root, ".grok"))],
   );
   const file =
-    "To add it, import the usage file from https://cursor.com/dashboard/usage";
+    "You can import the usage file from https://cursor.com/dashboard/usage, but since October it can lack Grok Bot and newer plans";
   if (problem === "encrypted")
     throw new HttpError(403, "encrypts its login, so it was not read. " + file);
   if (problem === "unreadable")
@@ -809,9 +809,13 @@ async function grokBuildLocal({ year, rows, notes }) {
         );
   if (failed.length)
     notes.push(
-      "Some Grok Build usage may be missing, because cursor.com did not answer every request. Run this again later to add it.",
+      "Some Grok Build or Grok Bot usage may be missing, because cursor.com did not answer every request. Run this again later to add it.",
     );
-  // In UTC days, like the file from the dashboard, so importing that as well changes nothing.
+  else if (accounts.some((account) => account.uncounted))
+    notes.push(
+      "cursor.com gave no token counts for some Grok Bot usage. Those days count as active, but their tokens are missing.",
+    );
+  // In UTC days, like the file from the dashboard.
   for (const { time, model, tokens } of events)
     rows.add(utcDate(time), model, tokens, 1, time);
 }

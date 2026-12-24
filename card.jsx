@@ -121,8 +121,8 @@ export function Card({ s, config, mode, filter, size, live, cardRef }) {
               {s.breakdown.slice(0, shown).map(({ id, total }) => (
                 <span key={id}>
                   <Logo id={id} />
-                  {sources[id][0]} {Math.round((100 * total) / (s.tokens || 1))}
-                  %
+                  {sources[id][2] ?? sources[id][0]}{" "}
+                  {Math.round((100 * total) / (s.tokens || 1))}%
                 </span>
               ))}
               {s.breakdown.length > shown && (

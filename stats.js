@@ -1,8 +1,9 @@
 export const wrappedYear = 2026;
+// Name, icon, and a shorter name for the card if needed.
 export const sources = {
   "claude-local": ["Claude Code", "Claude"],
   "codex-local": ["Codex", "OpenAI"],
-  "grokbuild-local": ["Grok Build", "Grok"],
+  "grokbuild-local": ["Grok Build + Bot", "Grok", "Grok"],
   "opencode-local": ["OpenCode", "OpenCode"],
   xai: ["Grok", "Grok"],
   grokteam: ["Grok Build team", "Grok"],

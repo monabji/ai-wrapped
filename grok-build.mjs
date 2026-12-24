@@ -1,4 +1,5 @@
-// Usage of Grok Build, which was called Cursor until December 2026. It is kept online, so this
+// Usage of Grok Build, which was called Cursor until December 2026, and of the Grok Bot app,
+// which uses the same account. It is kept online, so this
 // asks cursor.com for it, with the login the app saved on this computer. The login is sent
 // nowhere else and never changed. Logins the app encrypted are left alone.
 import { existsSync } from "node:fs";
@@ -9,6 +10,8 @@ import { querySqlite } from "./sqlite.mjs";
 const DAY = 86_400_000;
 // Accounts on the subscription shared with Grok are in a newer list, which starts here.
 const LIST_START = Date.UTC(2026, 9, 1);
+// Grok Bot came out that month.
+const BOT_START = Date.UTC(2026, 7, 1);
 
 // The account a login belongs to, or nothing when it is encrypted or not a login.
 function readLogin(token) {
@@ -75,6 +78,8 @@ export async function savedLogins(settings, roots, grokHomes) {
 async function ask(login, path, params) {
   const url = `https://cursor.com/api/dashboard/${path}?${new URLSearchParams(params)}`;
   for (let attempt = 0; ; attempt++) {
+    const left = login.until - performance.now();
+    if (left < 1) throw Error("out of time");
     let response, text;
     try {
       response = await fetch(url, {
@@ -84,7 +89,7 @@ async function ask(login, path, params) {
           "x-cursor-dashboard-surface": "v2",
         },
         redirect: "error", // never forward the login to another host
-        signal: AbortSignal.timeout(120_000),
+        signal: AbortSignal.timeout(Math.min(90_000, Math.ceil(left))),
       });
       text = await response.text();
       if (response.ok) return text;
@@ -104,7 +109,7 @@ const cells = (line) =>
   );
 
 // The file people can download from their dashboard.
-async function exported(login, from, to) {
+async function exported(login, from, to, add) {
   const text = await ask(login, "export-usage-events-csv", {
     startDate: from,
     endDate: to - 1,
@@ -118,80 +123,136 @@ async function exported(login, from, to) {
     "Total Tokens",
   ].map((name) => fields.indexOf(name));
   if (date < 0 || model < 0 || total < 0) throw Error("unknown file");
-  return lines
-    .filter((line) => !/errored/i.test(line[kind]))
-    .map((line) => ({
-      time: Date.parse(line[date]),
-      model: line[model],
-      tokens: Number(line[total]?.replaceAll(",", "")) || 0,
-    }));
+  for (const line of lines)
+    if (!/errored/i.test(line[kind]))
+      add({
+        time: Date.parse(line[date]),
+        model: line[model],
+        tokens: Number(line[total]?.replaceAll(",", "")) || 0,
+      });
 }
 
-// The newer list, in pages.
-async function listed(login, from, to) {
-  const found = new Map();
+const METERS = new Set([
+  "prompt-text-tokens",
+  "cached-prompt-text-tokens",
+  "cache-write-text-tokens",
+  "completion-text-tokens",
+]);
+// The newer list, in pages, for one product.
+const listed = (product) => async (login, from, to, add) => {
+  const seen = new Set();
   for (let cursor; ;) {
     const page = JSON.parse(
       await ask(login, "v2/query-billing-items", {
         scope: "user",
-        product: "cursor",
+        product,
         pageSize: 500,
         startTime: new Date(from).toISOString(),
         endTime: new Date(to - 1).toISOString(),
         ...(cursor && { cursor }),
       }),
     );
+    if (page?.availability === "missing_team_id")
+      throw Object.assign(Error("no list"), { noList: true });
     if (!Array.isArray(page?.data)) throw Error("unknown list");
     for (const item of page.data) {
-      if (item.product !== "cursor" || item.chargeCategory !== "usage")
-        continue;
-      const tokens = [
-        "prompt-text-tokens",
-        "cached-prompt-text-tokens",
-        "cache-write-text-tokens",
-        "completion-text-tokens",
-      ].reduce((sum, kind) => sum + (Number(item.usage?.[kind]) || 0), 0);
-      found.set(item.billingItemId, {
+      if (item.product !== product) continue;
+      if ((item.chargeCategory ?? "usage") !== "usage") continue;
+      if (item.billingItemId && seen.has(item.billingItemId)) continue;
+      seen.add(item.billingItemId);
+      let tokens = 0;
+      // Some are spelled "Prompt text tokens".
+      for (const [name, count] of Object.entries(item.usage ?? {}))
+        if (METERS.has(name.toLowerCase().replaceAll(" ", "-")))
+          tokens += Number(count) || 0;
+      add({
         time: Date.parse(item.eventTime),
-        model: item.displayExtras?.model,
-        tokens,
+        model: item.displayExtras?.model ?? product,
+        tokens: tokens || Number(item.totalTokens) || 0,
       });
     }
-    const next = page.pagination?.nextCursor;
-    if (!next) return [...found.values()];
-    if (next === cursor) throw Error("unknown list");
-    cursor = next;
+    const { hasMore, nextCursor } = page.pagination ?? {};
+    if (hasMore === false || (!hasMore && !nextCursor)) return;
+    if (!nextCursor || nextCursor === cursor) throw Error("unknown list");
+    cursor = nextCursor;
   }
-}
+};
+
+const sum = (events) => events.reduce((n, e) => n + e.tokens, 0);
+const latest = (events) => events.reduce((n, e) => Math.max(n, e.time), 0);
 
 // Every request of an account between two times. A long history takes minutes in one piece,
-// so it is loaded in several. `failure` is set when some of them are missing.
-export async function accountUsage(login, start, end) {
-  const events = [];
-  let failure;
+// so it is loaded in several, the newest first in case time runs out. `failure` is set when
+// some are missing, and `uncounted` when Grok Bot requests came without their tokens.
+export async function accountUsage(login, start, end, limit = 300_000) {
+  login = { ...login, until: performance.now() + limit };
+  let rejected;
   async function load(read, from, days) {
     const parts = [];
     for (; from < end; from += days * DAY)
-      parts.push([from, Math.min(from + days * DAY, end)]);
+      parts.push({ from, to: Math.min(from + days * DAY, end), events: [] });
+    const waiting = [...parts];
+    let answered, noList, failure;
     await Promise.all(
       Array.from({ length: 4 }, async () => {
-        for (let part; !failure?.rejected && (part = parts.shift());)
+        while (waiting.length && !rejected && (answered || !noList)) {
+          const part = waiting.pop();
           try {
-            for (const event of await read(login, ...part))
-              if (event.time >= part[0] && event.time < part[1])
-                events.push(event);
+            await read(login, part.from, part.to, (event) => {
+              if (event.time >= part.from && event.time < part.to)
+                part.events.push(event);
+            });
+            answered = true;
           } catch (error) {
-            failure = error;
+            part.failed = true;
+            if (error.noList) noList = error;
+            else failure = error;
+            if (error.rejected) rejected = error;
           }
+        }
       }),
     );
+    // Accounts on an older plan have no list. The file has all of their usage.
+    if (answered || failure) failure ??= noList;
+    if (rejected) failure = rejected;
+    return { parts, failure, events: parts.flatMap((part) => part.events) };
   }
-  await load(exported, start, 30);
+
+  const [file, bot] = await Promise.all([
+    load(exported, start, 30),
+    load(listed("grok-bot"), Math.max(start, BOT_START), 7),
+  ]);
+  const isBot = (event) => /^(grok-bot|sand)-/.test(event.model);
+  const build = file.events.filter((event) => !isBot(event));
   // An account that moved to the shared subscription has nothing in the file after that.
-  const last = events.reduce((n, e) => (e.tokens ? Math.max(n, e.time) : n), 0);
-  const known = failure;
-  await load(listed, Math.max(start, LIST_START, last + 1000), 7);
-  // Accounts that did not move may not have the list.
-  if (last > end - 3 * DAY) failure = known;
-  return { events, failure };
+  const last = latest(build.filter((event) => event.tokens));
+  const newer = await load(
+    listed("cursor"),
+    Math.max(start, LIST_START, last + 1000),
+    7,
+  );
+
+  // The file lost the tokens of Grok Bot in October, so the list replaces it from its first
+  // item. Where the list could not be read completely, the one with more tokens is used.
+  const first =
+    bot.events.reduce((n, e) => Math.min(n, e.time), Infinity) - 1000;
+  const bots = file.events.filter((e) => isBot(e) && e.time < first);
+  for (const part of bot.parts) {
+    const same = file.events.filter(
+      (e) =>
+        isBot(e) && e.time >= Math.max(first, part.from) && e.time < part.to,
+    );
+    const useFile = part.failed && sum(same) > sum(part.events);
+    bots.push(...(useFile ? same : part.events));
+  }
+  const counted = latest(bots.filter((event) => event.tokens));
+  return {
+    events: [...build, ...newer.events, ...bots],
+    failure:
+      file.failure ??
+      bot.failure ??
+      // Accounts that did not move may not have the list.
+      (last > end - 3 * DAY ? undefined : newer.failure),
+    uncounted: latest(bots) > counted + DAY,
+  };
 }

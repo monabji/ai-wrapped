@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { after, beforeEach, test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { importFiles } from "./imports.js";
+import { accountUsage } from "./grok-build.mjs";
 import { scanHistory } from "./server.mjs";
 
 const home = await mkdtemp(join(tmpdir(), "grok-build-"));
@@ -84,12 +85,14 @@ beforeEach(async (t) => {
         ].join("\n"),
       );
     assert.equal(url.pathname, "/api/dashboard/v2/query-billing-items");
-    const data = site.items.filter((i) =>
-      within(
-        Date.parse(i.eventTime),
-        Date.parse(q.get("startTime")),
-        Date.parse(q.get("endTime")),
-      ),
+    const data = site.items.filter(
+      (i) =>
+        (i.product !== "grok-bot") === (q.get("product") === "cursor") &&
+        within(
+          Date.parse(i.eventTime),
+          Date.parse(q.get("startTime")),
+          Date.parse(q.get("endTime")),
+        ),
     );
     const page = Number(q.get("cursor") ?? 0); // one item per page
     return Response.json({
@@ -169,6 +172,111 @@ test("continues in the newer list after an account moved to the shared subscript
   ]);
 });
 
+test("counts Grok Bot once, from the list where it has it", async () => {
+  await app(jwt("auth0|user_1"));
+  const bot = (id, time, more) =>
+    item(id, time, 10, {
+      product: "grok-bot",
+      displayExtras: { model: "grok-bot-default" },
+      ...more,
+    });
+  site.lines = [
+    line("2026-09-01T10:00:00.000Z", "sand-default", 50),
+    line("2026-10-05T10:00:00.000Z", "grok-bot-default", 30), // in the list as well
+    line("2026-10-20T10:00:00.000Z", "grok-bot-default", 0),
+    line("2026-10-20T10:00:00.000Z", "auto", 7),
+  ];
+  site.items = [
+    bot("a", "2026-10-05T10:00:00.000Z"),
+    bot("b", "2026-12-05T10:00:00.000Z", {
+      usage: { "Prompt text tokens": "5" },
+    }),
+    item("c", "2026-11-05T10:00:00.000Z", 1), // Grok Build after the file ends
+  ];
+  const expected = [
+    ["2026-09-01", "sand-default", 50, 1],
+    ["2026-10-05", "grok-bot-default", 37, 1],
+    ["2026-10-20", "auto", 7, 1],
+    ["2026-11-05", "grok-x", 28, 1],
+    ["2026-12-05", "grok-bot-default", 5, 1],
+  ];
+  assert.deepEqual(await scan(), expected);
+
+  // Without the list, the file is used.
+  site.answer = (url) =>
+    url.pathname.includes("/v2/") &&
+    Response.json({ availability: "missing_team_id" });
+  const notes = [];
+  assert.deepEqual(
+    (await scan(notes)).map((r) => r[2]),
+    [50, 30, 7, 0],
+  );
+  assert.match(notes.join(), /no token counts/);
+
+  // A part that fails keeps what the file has.
+  site.answer = (url) =>
+    url.searchParams.get("product") === "grok-bot" &&
+    url.searchParams.get("startTime") < "2026-10-06" &&
+    url.searchParams.get("endTime") > "2026-10-05T10" &&
+    new Response("", { status: 400 });
+  site.items.push(bot("z", "2026-09-20T10:00:00.000Z"));
+  notes.length = 0;
+  const rows = await scan(notes);
+  assert.deepEqual(rows.find((r) => r[0] === "2026-10-05").slice(2), [30, 1]);
+  assert.match(notes.join(), /may be missing/);
+});
+
+test("keeps the pages it read and notices an incomplete list", async () => {
+  await app(jwt("grok|user_1"));
+  const day = "2026-12-05T10:00:00.000Z";
+  site.items = [
+    item("a", day, 10, { displayExtras: undefined, chargeCategory: undefined }),
+    item(undefined, day, 0, { usage: { other: 1 }, totalTokens: 900 }),
+    item(undefined, day, 0, { usage: { other: 1 }, totalTokens: 900 }),
+  ];
+  const notes = [];
+  assert.deepEqual(await scan(notes), [
+    ["2026-12-05", "cursor", 37, 1],
+    ["2026-12-05", "grok-x", 1800, 2],
+  ]);
+  assert.deepEqual(notes, []);
+  for (const { url } of site.requests.filter((r) =>
+    r.url.pathname.includes("v2"),
+  )) {
+    const q = url.searchParams;
+    assert.ok(q.get("pageSize") <= 500);
+    assert.ok(
+      Date.parse(q.get("endTime")) - Date.parse(q.get("startTime")) <= 31 * DAY,
+    );
+  }
+  site.answer = (url) =>
+    url.searchParams.get("cursor") === "1" && new Response("", { status: 400 });
+  assert.deepEqual(await scan(notes), [["2026-12-05", "cursor", 37, 1]]);
+  assert.match(notes.join(), /may be missing/);
+  site.answer = (url) =>
+    url.searchParams.get("product") === "cursor" &&
+    Response.json({
+      data: site.items.slice(0, 1),
+      pagination: { hasMore: true },
+    });
+  notes.length = 0;
+  await scan(notes);
+  assert.match(notes.join(), /may be missing/);
+});
+
+test("stops at the time limit and asks an old plan for the list only briefly", async () => {
+  const login = { account: "user_1", token: "a.b.c" };
+  const range = [Date.UTC(2026, 0, 1), now];
+  site.answer = (url) =>
+    url.pathname.includes("/v2/") &&
+    Response.json({ availability: "missing_team_id" });
+  await accountUsage(login, ...range);
+  const lists = site.requests.filter((r) => r.url.pathname.includes("/v2/"));
+  assert.ok(lists.length <= 8, String(lists.length));
+  const { failure } = await accountUsage(login, ...range, 0);
+  assert.match(failure.message, /out of time/);
+});
+
 test("finds the logins of the command-line tools and counts each account once", async () => {
   await app(Buffer.from(jwt("auth0|user_1"), "utf16le"));
   await json(".config/cursor/auth.json", { accessToken: jwt("auth0|user_1") });
@@ -201,7 +309,7 @@ test("reports a refused login and usage that could not be loaded", async () => {
   await app(jwt("auth0|user_1"));
   site.answer = () => Response.json({}, { status: 401 });
   await assert.rejects(scan(), /did not accept/);
-  assert.ok(site.requests.length <= 4);
+  assert.ok(site.requests.length <= 8);
 
   site.answer = () => new Response("<html>Signing in</html>");
   await assert.rejects(scan(), /could not be loaded/);
@@ -219,7 +327,8 @@ test("reports a refused login and usage that could not be loaded", async () => {
 
   // An account without the newer list is complete when the file is up to date.
   site.answer = (url) =>
-    url.pathname.includes("/v2/") && new Response("", { status: 404 });
+    url.pathname.includes("/v2/") &&
+    Response.json({ availability: "missing_team_id" });
   notes.length = 0;
   assert.equal((await scan(notes)).length, 2);
   assert.deepEqual(notes, []);
@@ -229,6 +338,6 @@ test("tries again when the site is busy", async () => {
   await app(jwt("auth0|user_1"));
   site.lines = [line("2026-05-01T10:00:00.000Z", "auto", 10)];
   let busy = 1;
-  site.answer = () => busy-- > 0 && new Response("", { status: 429 });
+  site.answer = () => busy-- > 0 && new Response("", { status: 500 });
   assert.deepEqual(await scan(), [["2026-05-01", "auto", 10, 1]]);
 });

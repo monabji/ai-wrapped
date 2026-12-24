@@ -33,7 +33,7 @@ async function run() {
       ),
     ),
   });
-  if (args.provider === "cursor") args.provider = "grokbuild"; // its old name
+  if (/^(cursor|grokbot)$/.test(args.provider)) args.provider = "grokbuild";
   if (args.year !== undefined && Number(args.year) !== year)
     throw Error("AI Wrapped only supports 2026.");
   if (args.scene && !Object.hasOwn(scenes, args.scene))
@@ -66,7 +66,7 @@ async function run() {
   const notes = [];
   for (const id of ids) {
     if (args.file || (args.provider && args.provider !== id)) continue;
-    if (args.cursor && id === "grokbuild") continue; // the file has it
+    if (args.cursor && id === "grokbuild") continue; // use the file instead
     try {
       const rows = await scanHistory(id + "-local", year, notes);
       if (rows.length) data[id + "-local"] = rows;

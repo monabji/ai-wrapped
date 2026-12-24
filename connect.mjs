@@ -68,9 +68,13 @@ async function run() {
   const args = process.argv.slice(2);
   const site = args.find((arg) => /^https?:\/\//.test(arg));
   const origin = new URL(site ?? "https://tokenflex.codes").origin;
-  const only = args
-    .filter((arg) => arg !== site)
-    .map((arg) => (arg === "cursor" ? "grokbuild" : arg));
+  const only = [
+    ...new Set(
+      args
+        .filter((arg) => arg !== site)
+        .map((arg) => (/^(cursor|grokbot)$/.test(arg) ? "grokbuild" : arg)),
+    ),
+  ];
   const unknown = only.find((arg) => !all.includes(arg));
   if (unknown) throw Error("Unknown source. Choose from: " + all.join(", "));
 
@@ -85,6 +89,11 @@ async function run() {
     scan.catch(() => {}); // reported below, in order
     return [id, scan];
   });
+  const slow = setTimeout(
+    () =>
+      console.log("  Still reading. A large history takes a few minutes.\n"),
+    15_000,
+  );
   const missing = [];
   for (const [id, scan] of scans) {
     let result;
@@ -99,14 +108,22 @@ async function run() {
       if (error.status !== 404)
         result = error.status ? error.message : "could not be read";
     }
-    if (result) console.log("  " + sources[id][0].padEnd(16) + result);
+    if (result) console.log("  " + sources[id][0].padEnd(18) + result);
     else missing.push(sources[id][0]);
   }
+  clearTimeout(slow);
   if (missing.length)
     console.log("\nNothing found for " + missing.join(", ") + ".");
+  if (
+    only.includes("grokbuild") &&
+    missing.includes(sources["grokbuild-local"][0])
+  )
+    notes.push(
+      "To read Grok Build or Grok Bot usage, sign in to the Grok Build app on this computer. Grok Bot uses the same account.",
+    );
   if (data["grokbuild-local"])
     notes.push(
-      "Grok Build keeps your usage online. It came from cursor.com, with the login saved on this computer.",
+      "Grok Build and Grok Bot keep your usage online. It came from cursor.com, with the login saved on this computer.",
     );
   for (const note of notes) console.log("\n" + note);
   const claude = data["claude-local"];
@@ -114,7 +131,8 @@ async function run() {
     new Set(rows.filter(test).map((r) => r.date)).size;
   const rows = Object.values(data).flat();
   const estimates = deleted(rows, (r) => r.estimated);
-  const activeOnly = deleted(rows, (r) => !r.tokens);
+  const { "grokbuild-local": online, ...logs } = data; // not from logs
+  const activeOnly = deleted(Object.values(logs).flat(), (r) => !r.tokens);
   if (estimates)
     console.log(
       `\nLogs for ${estimates} of these days were deleted. Their totals are estimates from Claude Code's saved stats.`,

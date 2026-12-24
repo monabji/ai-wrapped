@@ -253,7 +253,7 @@ try {
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
   await p.getByText("Manage providers").click();
-  await p.getByLabel("Remove Grok Build").click();
+  await p.getByLabel("Remove Grok Build + Bot").click();
   assert.equal(await p.locator("main > .metrics").count(), 0);
   await p.getByText("Connect providers").click();
   await p.locator(".source button").nth(2).click();

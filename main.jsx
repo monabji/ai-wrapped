@@ -335,7 +335,10 @@ function Connect({ year, data, save, remove, close, quick }) {
   const [search, setSearch] = useState("");
   // Many people still know Grok Build by its old name.
   const matches = Object.keys(sources).filter((k) =>
-    (sources[k][0] + (/^grok(build|team)/.test(k) ? " Cursor" : ""))
+    (
+      sources[k][0] +
+      (/^grok(build|team)/.test(k) ? " Cursor Grok Bot Grokbot" : "")
+    )
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
   );
@@ -487,7 +490,7 @@ function Connect({ year, data, save, remove, close, quick }) {
                         "codex-local": "~/.codex sessions",
                         "opencode-local": "the local OpenCode database",
                         "grokbuild-local":
-                          "your Grok Build (Cursor) account, with the login saved",
+                          "your Grok Build (Cursor) and Grok Bot account, with the login saved",
                       }[id] ?? sources[id][0] + "'s own files") +
                       " on this computer" +
                       (id === "codex-local" || id === "claude-local"
@@ -529,7 +532,8 @@ function Connect({ year, data, save, remove, close, quick }) {
                   >
                     Grok Build dashboard
                   </a>
-                  , then import it here.{" "}
+                  , then import it here. Since October it can lack Grok Bot and
+                  newer plans, which the command includes.{" "}
                 </>
               ) : local ? (
                 ({
@@ -847,9 +851,10 @@ function StartOptions({ year, empty, connect, quick }) {
         </h2>
         <p>
           {fileOnly && phone && "Your usage history lives where you code. "}
-          Finds Claude Code, Codex, T3 Code, Grok Build (Cursor), Antigravity,
-          GitHub Copilot, OpenCode and {autoSources.length - 6} more tools on
-          your computer, desktop apps included
+          Finds Claude Code, Codex, T3 Code, Grok Build (Cursor), Grok Bot,
+          Antigravity, GitHub Copilot, OpenCode and {autoSources.length -
+            6}{" "}
+          more tools on your computer, desktop apps included
           {fileOnly && ", then opens your Wrapped here"}. No sign-in, and your
           chats are never uploaded.
         </p>
