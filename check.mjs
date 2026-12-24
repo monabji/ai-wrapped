@@ -57,7 +57,7 @@ try {
   const overlay = p.locator(".gallery .panorama canvas.overlay");
   const colorFrame = () => overlay.evaluate((canvas) => canvas.toDataURL());
   await p.waitForFunction(
-    () => document.querySelector(".gallery canvas.overlay").width === 1200,
+    () => document.querySelector(".gallery canvas.overlay").width !== 300,
   );
   const before = await colorFrame();
   await p.waitForTimeout(500);

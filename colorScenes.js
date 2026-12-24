@@ -1,4 +1,4 @@
-// The color scenes, drawn live. Each one is fetched only when it plays.
+// The color scenes, drawn live. Each one is fetched only when a card shows it.
 // Scenes newer than the ascii.rest npm release are copied into vendor/.
 export const pieces = {
   "aurora-fjord": () => import("ascii.rest/pieces/aurora-fjord"),
@@ -63,14 +63,28 @@ export async function colorRenderer(canvas, scene) {
   const pixels = new Uint32Array(image.data.buffer);
   const ground = rgb(meta.ground);
   const pack = ([r, g, b]) => (255 << 24) | (b << 16) | (g << 8) | r;
-  const tiles = Object.fromEntries(Object.keys(dots).map((ch) => [ch, []]));
+  const alphas = Object.fromEntries(
+    Object.entries(dots).map(([ch, hex]) => [
+      ch,
+      hex.match(/../g).map((a) => parseInt(a, 16) / 255),
+    ]),
+  );
+  let tiles, sharpness;
   const tile = (ch, index) =>
-    (tiles[ch][index] ??= Uint32Array.from({ length: size * size }, (_, i) => {
-      const a = parseInt(dots[ch].slice(i * 2, i * 2 + 2), 16) / 255;
+    (tiles[ch][index] ??= (() => {
+      const mean = alphas[ch].reduce((sum, a) => sum + a) / alphas[ch].length;
       const ink = rgb(palette[index]);
-      return pack(ground.map((g, c) => Math.round(g + (ink[c] - g) * a)));
-    }));
-  return (t) => {
+      return Uint32Array.from(alphas[ch], (alpha) => {
+        const a = mean + (alpha - mean) * sharpness;
+        return pack(ground.map((g, c) => Math.round(g + (ink[c] - g) * a)));
+      });
+    })());
+  // `detail` runs from 1, round dots, down to 0, one flat colour per cell.
+  return (t, detail = 1) => {
+    if (detail !== sharpness) {
+      sharpness = detail;
+      tiles = Object.fromEntries(Object.keys(dots).map((ch) => [ch, []]));
+    }
     pixels.fill(pack(ground));
     const text = frame(t, { color });
     for (let y = 0, at = 0; y < rows; y++, at++)
