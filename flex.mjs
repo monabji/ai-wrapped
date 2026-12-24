@@ -7,7 +7,12 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { scanHistory } from "./server.mjs";
 import { importFiles } from "./imports.js";
-import { analyze, sources, wrappedYear as year } from "./stats.js";
+import {
+  analyze,
+  localTools as ids,
+  sources,
+  wrappedYear as year,
+} from "./stats.js";
 import { scenes, isColor } from "./scenes.js";
 
 const sizes = {
@@ -28,6 +33,7 @@ async function run() {
       ),
     ),
   });
+  if (args.provider === "cursor") args.provider = "grokbuild"; // its old name
   if (args.year !== undefined && Number(args.year) !== year)
     throw Error("AI Wrapped only supports 2026.");
   if (args.scene && !Object.hasOwn(scenes, args.scene))
@@ -35,7 +41,6 @@ async function run() {
   const size = args.size ?? "story";
   if (!Object.hasOwn(sizes, size))
     throw Error("Choose a size: " + Object.keys(sizes).join(", "));
-  const ids = ["codex", "claude", "opencode", "gemini"];
   if (
     args.provider &&
     !ids.includes(args.provider) &&
@@ -58,23 +63,29 @@ async function run() {
       name: basename(path),
       text: () => readFile(path, "utf8"),
     }));
+  const notes = [];
   for (const id of ids) {
     if (args.file || (args.provider && args.provider !== id)) continue;
+    if (args.cursor && id === "grokbuild") continue; // the file has it
     try {
-      const rows = await scanHistory(id + "-local", year);
+      const rows = await scanHistory(id + "-local", year, notes);
       if (rows.length) data[id + "-local"] = rows;
-      else console.warn("Skipped " + id + ": no records for " + year);
+      else if (args.provider) console.warn("No " + id + " usage in " + year);
     } catch (e) {
-      console.warn(
-        "Skipped " +
-          id +
-          ": " +
-          (e.status ? e.message : "could not read local history"),
-      );
+      // Most people use a few of these tools, so the others are not worth a line.
+      if (args.provider || e.status !== 404)
+        console.warn(
+          "Skipped " +
+            id +
+            ": " +
+            (e.status ? e.message : "could not read local history"),
+        );
     }
   }
-  if (args.cursor && (!args.provider || args.provider === "cursor")) {
-    data.cursor = await importFiles(exports(args.cursor), "cursor", year);
+  for (const note of notes) console.warn(note);
+  if (args.cursor && (!args.provider || args.provider === "grokbuild")) {
+    const id = "grokbuild-local";
+    data[id] = await importFiles(exports(args.cursor), id, year);
   }
   if (args.file) {
     const id = ids.includes(args.provider)

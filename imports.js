@@ -2,7 +2,10 @@
 import Papa from "papaparse";
 
 import { sources } from "./stats.js";
+import { unzstd } from "./zstd.js";
 import { geminiUsage } from "./gemini.js";
+import { grokUsage } from "./grok.js";
+import { mistralUsage } from "./mistral.js";
 import { cachedClaudeDays } from "./claude-stats.js";
 const PROVIDERS = Object.keys(sources);
 function collectGemini(entry, seen) {
@@ -277,6 +280,14 @@ function parseJsonLines(text, provider, seen, out, lenient) {
     }
     if (!isObject(entry)) return;
     if (provider.startsWith("gemini") && collectGemini(entry, seen)) return;
+    if (provider === "grok-local") {
+      for (const m of grokUsage(entry))
+        seen.set(
+          "grok|" + m.id,
+          record(new Date(m.time).toISOString(), m.tokens, m.requests, m.model),
+        );
+      return;
+    }
     const payload = entry.payload;
 
     // Claude Code: one message can span several lines, and resumed sessions repeat history.
@@ -329,7 +340,7 @@ function parseJsonLines(text, provider, seen, out, lenient) {
 function parseFile(name, text, provider, seen, out, lenient) {
   const body = text.replace(/^\uFEFF/, "").trim();
   if (!body) return;
-  const lower = name.toLowerCase();
+  const lower = name.toLowerCase().replace(/\.zst$/, "");
   if (lower.endsWith(".jsonl") || lower.endsWith(".ndjson"))
     return parseJsonLines(body, provider, seen, out, lenient);
   if (lower.endsWith(".json") || /^[[{]/.test(body)) {
@@ -350,6 +361,16 @@ function parseFile(name, text, provider, seen, out, lenient) {
     return;
   }
   throw new Error("unsupported file type (use .csv, .json or .jsonl)");
+}
+
+async function readText(file) {
+  if (!/\.zst$/i.test(file.name ?? "")) return file.text();
+  const decoder = new TextDecoder();
+  let text = "";
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  for await (const part of unzstd([bytes]))
+    text += decoder.decode(part, { stream: true });
+  return text;
 }
 
 /**
@@ -374,16 +395,15 @@ export async function importFiles(
 
   const seen = new Map(); // de-duplicated local log messages, across all files
   const records = [];
+  const sessions = []; // Mistral Vibe
   for (const file of list) {
     try {
-      parseFile(
-        file.name ?? "",
-        await file.text(),
-        provider,
-        seen,
-        records,
-        lenient,
-      );
+      const text = await readText(file);
+      if (provider === "mistral-local" && file.name?.endsWith(".json")) {
+        sessions.push(JSON.parse(text));
+        continue;
+      }
+      parseFile(file.name ?? "", text, provider, seen, records, lenient);
     } catch (error) {
       if (lenient) continue;
       throw new Error(
@@ -393,6 +413,10 @@ export async function importFiles(
     }
   }
 
+  for (const m of mistralUsage(sessions))
+    records.push(
+      record(new Date(m.time).toISOString(), m.tokens, m.requests, m.model),
+    );
   const all = records.concat([...seen.values()]);
   if (!all.length)
     throw new Error(
@@ -418,7 +442,9 @@ export async function importFiles(
 
 // Which tool wrote a file found in a chosen folder, judged by its name.
 function logOwner(name) {
-  if (/^rollout-.*\.jsonl$/.test(name)) return "codex-local";
+  if (/^rollout-.*\.jsonl(\.zst)?$/.test(name)) return "codex-local";
+  if (/^(meta|session_.*)\.json$/.test(name)) return "mistral-local";
+  if (name === "updates.jsonl") return "grok-local";
   if (/^session-.*\.jsonl?$/.test(name)) return "gemini-local";
   if (name.endsWith(".jsonl")) return "claude-local";
 }
@@ -426,9 +452,7 @@ function logOwner(name) {
 // Sorts a whole folder such as ~/.claude into sources: { "claude-local": rows, ... }
 export async function importFolder(files, year) {
   const groups = {};
-  let compressed = 0;
   for (const file of files) {
-    if (/^rollout-.*\.jsonl\.zst$/.test(file.name)) compressed++;
     const id = logOwner(file.name);
     // Files untouched since before the year cannot contain it.
     if (id && !(file.lastModified < Date.UTC(year, 0, 1) - 86400000))
@@ -463,7 +487,7 @@ export async function importFolder(files, year) {
   }
   if (!Object.keys(data).length)
     throw new Error(
-      `No ${year} usage found in that folder. Choose .claude, .codex or .gemini in your home folder.`,
+      `No ${year} usage found in that folder. Choose .claude, .codex, .gemini, .vibe or .grok in your home folder.`,
     );
-  return { data, compressed };
+  return data;
 }

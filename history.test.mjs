@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
@@ -86,7 +86,7 @@ test("the command recovers a full Claude year from 30 days of transcripts", () =
       assert.equal(s.modelCount, 1);
       assert.match(
         out,
-        /Logs for 328 of these days were deleted, but the prompt history/,
+        /Logs for 328 of these days were deleted, but a record of the prompts/,
       );
       assert.doesNotMatch(JSON.stringify(data), /private/);
     },
@@ -158,27 +158,16 @@ test("gemini: the prompt log fills deleted sessions", () =>
 
 test("codex account totals add only what local logs lack", () => {
   const known = new Map([
-    ["2026-05-10", 100],
+    ["2026-05-10", 900], // mostly another account, which must not hide the next day
     ["2026-05-11", 100],
   ]);
-  // Same usage, counted from another hour of the day.
-  assert.deepEqual(
-    missingCodexDays(
-      known,
-      new Map([
-        ["2026-05-10", 60],
-        ["2026-05-11", 140],
-      ]),
-    ),
-    [],
-  );
   assert.deepEqual(
     missingCodexDays(
       known,
       new Map([
         ["2026-02-01", 900],
         ["2026-05-10", 60],
-        ["2026-05-11", 200],
+        ["2026-05-11", 160],
       ]),
     ),
     [
@@ -218,8 +207,19 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
             ["2026-03-02", 20, "unknown"],
           ],
         );
+        // The desktop app alone puts nothing on the PATH.
+        await mkdir(join(home, ".codex/plugins/.plugin-appserver"), {
+          recursive: true,
+        });
+        await rename(
+          join(bin, "codex"),
+          join(home, ".codex/plugins/.plugin-appserver/codex"),
+        );
+        const app = await connect(home, ["codex"], { PATH: "/nonexistent" });
+        assert.deepEqual(app.data, data);
         await assert.rejects(
-          connect(home, ["codex"], { PATH: "/nonexistent" }),
+          connect(home, ["codex"], { TOKENFLEX_CODEX_BIN: "/nonexistent" }),
+          /Codex did not return your account's totals/,
         );
       },
     ),

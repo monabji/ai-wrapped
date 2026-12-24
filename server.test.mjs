@@ -461,7 +461,7 @@ test("cursor: reads events in 30-day windows", async () => {
         : [],
     pagination: { hasNextPage: false },
   }));
-  const { json } = await post({ provider: "cursor", year: 2026, key: KEY });
+  const { json } = await post({ provider: "grokteam", year: 2026, key: KEY });
   assert.deepEqual(json.rows, [
     { date: "2026-01-01", tokens: 10, requests: 2, model: "m" },
   ]);

@@ -5,9 +5,12 @@ import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { scanHistory } from "./server.mjs";
 import { encodeHandoff } from "./handoff.js";
-import { sources, compact, wrappedYear as year } from "./stats.js";
-
-const all = ["claude", "codex", "gemini", "opencode"];
+import {
+  compact,
+  localTools as all,
+  sources,
+  wrappedYear as year,
+} from "./stats.js";
 
 function openBrowser(url) {
   const [command, args] =
@@ -58,21 +61,35 @@ async function handOver(link) {
   openBrowser(url);
 }
 
+// Node 22 and 23 announce that their SQLite support is experimental.
+process.removeAllListeners("warning");
+
 async function run() {
   const args = process.argv.slice(2);
   const site = args.find((arg) => /^https?:\/\//.test(arg));
   const origin = new URL(site ?? "https://tokenflex.codes").origin;
-  const only = args.filter((arg) => arg !== site);
+  const only = args
+    .filter((arg) => arg !== site)
+    .map((arg) => (arg === "cursor" ? "grokbuild" : arg));
   const unknown = only.find((arg) => !all.includes(arg));
   if (unknown) throw Error("Unknown source. Choose from: " + all.join(", "));
 
-  console.log(`Looking for ${year} AI usage on this computer...\n`);
+  console.log(
+    `Looking for ${year} AI usage on this computer. A long history can take a minute.\n`,
+  );
   const data = {};
-  for (const name of only.length ? only : all) {
+  const notes = [];
+  const scans = (only.length ? only : all).map((name) => {
     const id = name + "-local";
-    let result = "none found";
+    const scan = scanHistory(id, year, notes);
+    scan.catch(() => {}); // reported below, in order
+    return [id, scan];
+  });
+  const missing = [];
+  for (const [id, scan] of scans) {
+    let result;
     try {
-      const rows = await scanHistory(id, year);
+      const rows = await scan;
       if (rows.length) {
         data[id] = rows;
         const days = new Set(rows.map((r) => r.date)).size;
@@ -82,13 +99,16 @@ async function run() {
       if (error.status !== 404)
         result = error.status ? error.message : "could not be read";
     }
-    console.log("  " + sources[id][0].padEnd(12) + result);
+    if (result) console.log("  " + sources[id][0].padEnd(16) + result);
+    else missing.push(sources[id][0]);
   }
-  const [major, minor] = process.versions.node.split(".").map(Number);
-  if (major < 22 || (major === 22 && minor < 15))
-    console.log(
-      "\nNode 22.15 or newer also reads OpenCode and compressed Codex logs.",
+  if (missing.length)
+    console.log("\nNothing found for " + missing.join(", ") + ".");
+  if (data["grokbuild-local"])
+    notes.push(
+      "Grok Build keeps your usage online. It came from cursor.com, with the login saved on this computer.",
     );
+  for (const note of notes) console.log("\n" + note);
   const claude = data["claude-local"];
   const deleted = (rows, test) =>
     new Set(rows.filter(test).map((r) => r.date)).size;
@@ -101,7 +121,7 @@ async function run() {
     );
   if (activeOnly)
     console.log(
-      `\nLogs for ${activeOnly} of these days were deleted, but the prompt history remains.\nThey count for streaks and active days. Their tokens are lost.`,
+      `\nLogs for ${activeOnly} of these days were deleted, but a record of the prompts remains.\nThey count for streaks and active days. Their tokens are lost.`,
     );
   if (
     !estimates &&

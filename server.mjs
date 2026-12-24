@@ -1,14 +1,17 @@
 import { cachedClaudeDays } from "./claude-stats.js";
 import { codexAccountDays, missingCodexDays } from "./codex-account.mjs";
-import { wrappedYear } from "./stats.js";
-// Usage API middleware: node builtins only. Never logs keys, prompts or upstream bodies.
-import { createReadStream } from "node:fs";
+import { sources, wrappedYear } from "./stats.js";
+// Usage API middleware. Never logs keys, prompts or upstream bodies.
 import { geminiUsage } from "./gemini.js";
-import { readdir, stat, readFile } from "node:fs/promises";
+import { grokUsage } from "./grok.js";
+import { accountUsage, savedLogins } from "./grok-build.mjs";
+import { mistralUsage } from "./mistral.js";
+import { homeRoots, logFiles, parseAll, readEntries } from "./logs.mjs";
+import { t3Folders, t3History, t3Prompts } from "./t3-code.mjs";
+import { openclawCodexHomes, settingsDirs, tools } from "./tools.mjs";
+import { readdir, readFile, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
-import { createInterface } from "node:readline";
-import zlib from "node:zlib";
+import { delimiter, join, sep } from "node:path";
 
 const DAY = 86_400_000;
 const MAX_BODY = 16_384;
@@ -359,101 +362,26 @@ async function xai({ year, key, signal, rows }) {
 
 // ---------- local logs ----------
 
-async function logFiles(roots, pattern) {
-  const files = [];
-  async function walk(dir) {
-    let entries;
-    try {
-      entries = await readdir(dir, { withFileTypes: true });
-    } catch (error) {
-      if (error.code === "ENOENT" || error.code === "ENOTDIR") return;
-      throw error;
-    }
-    for (const entry of entries) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory())
-        await walk(path); // Dirents do not follow symlinks
-      else if (entry.isFile() && pattern.test(entry.name)) files.push(path);
-    }
-  }
-  for (const root of roots) await walk(root);
-  return files;
-}
-
-// Parses only lines containing one of the markers; everything else, including prompts, is dropped.
-async function readEntries(path, markers, visit) {
-  // Node before 22.15 cannot read zstd. The connector says so.
-  if (path.endsWith(".zst") && !zlib.createZstdDecompress) return;
-  const source = createReadStream(path);
-  let input = source;
-  if (path.endsWith(".zst")) {
-    input = zlib.createZstdDecompress();
-    source.on("error", (error) => input.destroy(error));
-    source.pipe(input);
-  }
-  let failure;
-  input.on("error", (error) => {
-    failure = error;
-  });
-  try {
-    for await (const line of createInterface({ input, crlfDelay: Infinity })) {
-      if (!markers.some((marker) => line.includes(marker))) continue;
-      let entry;
-      try {
-        entry = JSON.parse(line);
-      } catch {
-        continue;
-      } // partially written line
-      if (entry) visit(entry);
-    }
-  } catch (error) {
-    failure ??= error;
-  } finally {
-    source.destroy();
-  }
-  // A log may be rotated away or still being compressed: keep what was readable.
-  if (
-    failure &&
-    !["ENOENT", "EACCES"].includes(failure.code) &&
-    !String(failure.code).startsWith("ZSTD")
-  )
-    throw failure;
-}
-
-// Numeric summaries of unchanged files are kept in memory, so repeat requests are quick.
-const cache = new Map();
-async function parseAll(files, parse) {
-  const results = new Array(files.length);
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: 6 }, async () => {
-      while (next < files.length) {
-        const i = next++;
-        const info = await stat(files[i]).catch(() => null);
-        if (!info) continue;
-        const version = `${info.size}:${info.mtimeMs}`;
-        const hit = cache.get(files[i]);
-        if (hit?.version === version) {
-          results[i] = hit.value;
-          continue;
-        }
-        results[i] = await parse(files[i]);
-        cache.set(files[i], { version, value: results[i] });
-      }
-    }),
-  );
-  return results.filter(Boolean);
-}
-
 async function parseCodex(path) {
-  const session = { id: path, parent: null, events: [] };
+  const session = { id: path, path, parent: null, events: [] };
   let seenMeta = false;
   let model;
   let previous = "";
   let previousTotal = 0;
+  let recorded;
+  const sum = (u) => num(u?.input_tokens) + num(u?.output_tokens); // cached and reasoning are subsets
+  const counts = (u) => `${u?.input_tokens}:${u?.output_tokens}`;
+  const add = (event, timestamp) =>
+    event.tokens &&
+    session.events.push({ time: Date.parse(timestamp), model, ...event });
   await readEntries(
     path,
-    ['"token_count"', '"turn_context"', '"session_meta"'],
+    [
+      '"token_count"',
+      '"token_usage_record"',
+      '"turn_context"',
+      '"session_meta"',
+    ],
     ({ type, timestamp, payload }) => {
       if (type === "session_meta" && !seenMeta) {
         // later ones are copied from the forked parent
@@ -462,6 +390,11 @@ async function parseCodex(path) {
         session.parent = payload?.forked_from_id ?? null;
       } else if (type === "turn_context") {
         model = payload?.model ?? model;
+      } else if (type === "token_usage_record" && payload?.usage) {
+        // Newer versions write this before the token_count of the same response.
+        recorded = counts(payload.usage);
+        const response = payload.response_id;
+        add({ key: response, response, tokens: sum(payload.usage) }, timestamp);
       } else if (
         type === "event_msg" &&
         payload?.type === "token_count" &&
@@ -476,18 +409,13 @@ async function parseCodex(path) {
           last?.input_tokens,
           last?.output_tokens,
         ]);
-        const sum = (u) => num(u?.input_tokens) + num(u?.output_tokens); // cached and reasoning are subsets
         if (key === previous) return; // repeated when only rate limits change
         const tokens = last ? sum(last) : num(sum(total) - previousTotal);
         previous = key;
         previousTotal = sum(total);
-        if (tokens)
-          session.events.push({
-            key,
-            time: Date.parse(timestamp),
-            model,
-            tokens,
-          });
+        const known = last && counts(last) === recorded;
+        recorded = undefined;
+        if (!known) add({ key, tokens }, timestamp);
       }
     },
   );
@@ -495,31 +423,30 @@ async function parseCodex(path) {
 }
 
 // Every account's home: the default, the tool's own override, siblings such as ~/.codex-work,
-// and any listed in `extra`. Overlapping copies are safe: logs are de-duplicated by id.
-async function accountHomes(name, override, extra) {
-  const entries = await readdir(homedir()).catch(() => []);
+// the ones set in T3 Code and any listed in `extra`. Overlapping copies are safe: logs are
+// de-duplicated by id.
+async function accountHomes(name, override, extra, fromT3 = []) {
   const sibling = new RegExp(`^\\.${name}[-_].+`);
-  return [
-    ...new Set(
-      [
-        join(homedir(), `.${name}`),
-        override,
-        ...entries
-          .filter((entry) => sibling.test(entry))
-          .sort()
-          .map((entry) => join(homedir(), entry)),
-        ...(extra?.split(delimiter) ?? []),
-      ].filter(Boolean),
-    ),
-  ];
+  const homes = [override];
+  for (const root of await homeRoots()) {
+    homes.push(join(root, `.${name}`));
+    for (const entry of (await readdir(root).catch(() => [])).sort())
+      if (sibling.test(entry)) homes.push(join(root, entry));
+  }
+  homes.push(...fromT3, ...(extra?.split(delimiter) ?? []));
+  return [...new Set(homes.filter(Boolean))];
 }
 
-async function codexLocal({ rows }) {
+async function codexLocal({ rows, notes }) {
+  const roots = await homeRoots();
+  const t3 = await t3Folders(roots);
   const homes = await accountHomes(
     "codex",
     process.env.CODEX_HOME,
     process.env.TOKENFLEX_CODEX_HOMES,
+    [...t3.codex, ...(await openclawCodexHomes(roots))],
   );
+  const asking = codexAccountDays(homes, t3.programs);
   const files = await logFiles(
     homes.flatMap((home) => [
       join(home, "sessions"),
@@ -527,30 +454,64 @@ async function codexLocal({ rows }) {
     ]),
     /^rollout-.*\.jsonl(\.zst)?$/,
   );
-  const account = await codexAccountDays(homes);
-  if (!files.length && !account.size)
-    throw new HttpError(404, "No Codex logs were found on this computer.");
   const sessions = new Map();
   for (const session of await parseAll(files, parseCodex)) {
     // The same session can exist both plain and compressed or archived.
     if (!(sessions.get(session.id)?.events.length >= session.events.length))
       sessions.set(session.id, session);
   }
-  const known = new Map();
+  // T3 Code logs side requests of a chat itself, under the id of that chat.
+  const samples = await logFiles(t3.samples, /\.jsonl$/);
+  for (const session of await parseAll(samples, parseCodex))
+    sessions.set(session.path, session);
+  for (const [path, records] of await t3History(roots, "codex")) {
+    const id = path.match(/([\da-f-]{36})\.jsonl(\.zst)?$/)?.[1] ?? path;
+    if (sessions.has(id)) continue; // only logs that are gone
+    const events = records.map(({ time, model, tokens, key }) => {
+      let response;
+      try {
+        response = JSON.parse(key)[2];
+      } catch {
+        // Older logs have no response ids.
+      }
+      return { time, model, tokens, response, key: response };
+    });
+    sessions.set(id, { id, parent: null, events });
+  }
+  const prompts = promptCounter();
+  for (const prompt of await t3Prompts(roots, "codex")) prompts.add(...prompt);
+  const { days: account, unanswered } = await asking;
+  if (unanswered)
+    notes.push(
+      "Codex did not return your account's totals, so only logs on this computer were counted.\nIf you use a ChatGPT plan, sign in to Codex and run this again to add deleted logs and other computers.",
+    );
+  if (!sessions.size && !account.size && !prompts.days.size)
+    throw new HttpError(404, "No Codex logs were found on this computer.");
+  const seen = new Set();
+  const known = new Set();
+  const utc = new Map(); // the account counts in UTC days
+  let model;
   for (const { parent, events } of sessions.values()) {
     const inherited = sessions.get(parent)?.events ?? [];
     let skip = 0; // a fork replays its parent's history first
     while (skip < events.length && events[skip].key === inherited[skip]?.key)
       skip++;
-    for (const e of events.slice(skip))
-      if (e.time) {
-        const date = localDate(e.time);
-        rows.add(date, e.model, e.tokens, 1, e.time);
-        known.set(date, (known.get(date) ?? 0) + e.tokens);
-      }
+    for (const e of events.slice(skip)) {
+      if (!e.time || (e.response && seen.has(e.response))) continue;
+      seen.add(e.response);
+      const date = localDate(e.time);
+      const day = utcDate(e.time);
+      rows.add(date, e.model, e.tokens, 1, e.time);
+      known.add(date);
+      utc.set(day, (utc.get(day) ?? 0) + e.tokens);
+      model = e.model ?? model;
+    }
   }
-  for (const [date, tokens] of missingCodexDays(known, account))
+  for (const [date, tokens] of missingCodexDays(utc, account)) {
     rows.add(date, "unknown", tokens, 0);
+    known.add(date);
+  }
+  addPromptDays(rows, known, prompts.days, model);
 }
 
 async function parseClaude(path) {
@@ -595,24 +556,74 @@ function keepLargest(map, key, value) {
   );
 }
 
+// The Claude desktop app keeps its own list of coding sessions, and a separate Claude folder for
+// every Cowork session.
+async function claudeDesktop(roots) {
+  const apps = [];
+  for (const root of roots) {
+    apps.push(
+      join(root, "Library", "Application Support", "Claude"),
+      join(root, ".config", "Claude"),
+      join(root, "AppData", "Roaming", "Claude"),
+    );
+    const packages = join(root, "AppData", "Local", "Packages");
+    for (const name of await readdir(packages).catch(() => []))
+      if (name.startsWith("Claude_"))
+        apps.push(join(packages, name, "LocalCache", "Roaming", "Claude"));
+  }
+  const homes = [];
+  async function find(dir, depth) {
+    const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      if (entry.name === ".claude") homes.push(join(dir, entry.name));
+      else if (depth && !/^(outputs|uploads|skills-plugin)$/.test(entry.name))
+        await find(join(dir, entry.name), depth - 1);
+    }
+  }
+  for (const app of apps) await find(join(app, "local-agent-mode-sessions"), 4);
+  const sessions = await logFiles(
+    apps.map((app) => join(app, "claude-code-sessions")),
+    /^local_.*\.json$/,
+  );
+  return { homes, sessions };
+}
+
 async function claudeLocal({ rows }) {
+  const homes = await homeRoots();
+  const desktop = await claudeDesktop(homes);
   const roots = [
     ...(await accountHomes(
       "claude",
       process.env.CLAUDE_CONFIG_DIR,
       process.env.TOKENFLEX_CLAUDE_HOMES,
+      (await t3Folders(homes)).claude,
     )),
     join(homedir(), ".config", "claude"),
+    ...desktop.homes,
   ];
   const all = new Map();
   const cached = new Map(); // copied account folders hold the same days
   const prompts = promptCounter();
   const activity = new Set();
+  // Claude Code deletes logs after 30 days. T3 Code still knows the ones it has read.
+  const history = await t3History(homes, "claude");
+  const recall = (into, records) => {
+    for (const { time, model, tokens, key } of records)
+      if (model !== "<synthetic>")
+        keepLargest(into, key ?? `${time}:${model}`, { time, model, tokens });
+  };
   for (const root of new Set(roots)) {
     const files = await logFiles([join(root, "projects")], /\.jsonl$/);
     const own = new Map();
     for (const found of await parseAll(files, parseClaude))
       for (const [key, value] of found) keepLargest(own, key, value);
+    const base = (await realpath(root).catch(() => root)) + sep;
+    for (const [path, records] of history)
+      if (path.startsWith(base)) {
+        recall(own, records);
+        history.delete(path);
+      }
     const known = new Map();
     for (const [key, m] of own) {
       const date = localDate(m.time);
@@ -641,6 +652,17 @@ async function claudeLocal({ rows }) {
     for (const row of cachedClaudeDays(stats, known))
       cached.set([row.date, row.model, row.tokens].join(), row);
   }
+  for (const records of history.values()) recall(all, records);
+  for (const prompt of await t3Prompts(homes, "claudeAgent"))
+    prompts.add(...prompt);
+  for (const path of desktop.sessions)
+    try {
+      const session = JSON.parse(await readFile(path, "utf8"));
+      prompts.add(session.createdAt, path);
+      prompts.add(session.lastActivityAt, path);
+    } catch {
+      // being written
+    }
   if (!all.size && !cached.size && !prompts.days.size && !activity.size)
     throw new HttpError(
       404,
@@ -686,76 +708,177 @@ function addPromptDays(rows, known, prompts, model) {
     if (!known.has(date)) rows.add(date, model, 0, n);
 }
 
-async function opencodeLocal({ year, rows }) {
-  const dir = join(
-    process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
-    "opencode",
-  );
-  const names = await readdir(dir).catch(() => []);
-  const files = names
-    .filter((name) => /^opencode[\w.-]*\.db$/.test(name))
-    .map((name) => join(dir, name));
+// The tools that only differ in where their files are and how one is read.
+async function toolLocal(id, { rows, notes }) {
+  const tool = tools[id];
+  const roots = await homeRoots();
+  const t3 = await t3Folders(roots);
+  const files = await tool.files({
+    roots: [...roots, ...t3.homes],
+    env: (name) =>
+      [process.env, ...t3.env].map((env) => env[name]).filter(Boolean),
+    antigravity: t3.antigravity,
+    notes,
+  });
   if (!files.length)
     throw new HttpError(
       404,
-      "No OpenCode database was found on this computer.",
+      `No ${sources[id][0]} usage was found on this computer.`,
     );
-  const { DatabaseSync } = await import("node:sqlite");
-  // Only numeric usage fields, model and time leave SQLite; message content is never selected.
-  const fields = `json_extract(data, '$.time.created') AS time,
-    json_extract(data, '$.tokens.input') AS input, json_extract(data, '$.tokens.output') AS output,
-    json_extract(data, '$.tokens.reasoning') AS reasoning,
-    json_extract(data, '$.tokens.cache.read') AS cacheRead, json_extract(data, '$.tokens.cache.write') AS cacheWrite`;
-  const queries = {
-    message: `SELECT ${fields}, json_extract(data, '$.modelID') AS model FROM message
-      WHERE time_created BETWEEN ? AND ? AND json_extract(data, '$.role') = 'assistant'`,
-    session_message: `SELECT ${fields}, json_extract(data, '$.model.id') AS model FROM session_message
-      WHERE time_created BETWEEN ? AND ? AND type = 'assistant'`,
-  };
-  const seen = new Set(); // migrated messages are in both tables; forks copy them
-  for (const file of files) {
-    const db = new DatabaseSync(file, { readOnly: true, timeout: 2000 });
-    try {
-      const tables = new Set(
-        db
-          .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
-          .all()
-          .map((t) => t.name),
-      );
-      for (const [table, sql] of Object.entries(queries)) {
-        if (!tables.has(table)) continue;
-        for (const m of db
-          .prepare(sql)
-          .iterate(
-            +new Date(year, 0, 1) - DAY,
-            +new Date(year + 1, 0, 1) + DAY,
-          )) {
-          const counts = [
-            m.input,
-            m.output,
-            m.reasoning,
-            m.cacheRead,
-            m.cacheWrite,
-          ].map(num);
-          const tokens = counts.reduce((a, b) => a + b);
-          const key = [m.time, m.model, ...counts].join();
-          if (!tokens || !m.time || seen.has(key)) continue;
-          seen.add(key);
-          rows.add(localDate(m.time), m.model, tokens, 1, m.time);
-        }
-      }
-    } finally {
-      db.close();
+  let failure;
+  const found = await parseAll(files, (path) =>
+    tool.read(path).catch((error) => {
+      failure = error;
+    }),
+  );
+  const turns = new Map();
+  for (const usage of (tool.choose?.(found) ?? found).flat())
+    if (usage.tokens && usage.time)
+      keepLargest(turns, usage.id, { requests: 1, ...usage });
+  if (failure && !turns.size)
+    throw failure.syscall?.startsWith("spawn")
+      ? new HttpError(500, "needs Node 22.13 or newer to be read")
+      : failure;
+  if (failure) notes.push(`Some ${sources[id][0]} files could not be read.`);
+  addTurns(rows, turns.values());
+}
+
+async function grokLocal({ rows }) {
+  const roots = await homeRoots();
+  const homes = await accountHomes(
+    "grok",
+    process.env.GROK_HOME,
+    undefined,
+    (await t3Folders(roots)).grok,
+  );
+  const files = await logFiles(
+    homes.map((home) => join(home, "sessions")),
+    /^updates\.jsonl$/,
+  );
+  const seen = new Map();
+  for (const turns of await parseAll(files, async (path) => {
+    const turns = [];
+    await readEntries(path, ['"turn_completed"'], (entry) =>
+      turns.push(...grokUsage(entry)),
+    );
+    return turns;
+  }))
+    for (const turn of turns) seen.set(turn.id, turn);
+  for (const records of (await t3History(roots, "grok")).values())
+    for (const { key, session, time, model, tokens } of records) {
+      const id = key?.slice(session.length + 1) ?? `:${time}:${model}`;
+      if (!seen.has(id)) seen.set(id, { time, model, tokens, requests: 1 });
     }
+  addTurns(rows, seen.values(), await t3Prompts(roots, "grok"));
+}
+
+async function grokBuildLocal({ year, rows, notes }) {
+  const roots = await homeRoots();
+  const env = (name) => [process.env[name]].filter(Boolean);
+  const { logins, problem, failure } = await savedLogins(
+    settingsDirs({ roots, env }),
+    roots,
+    [...env("GROK_HOME"), ...roots.map((root) => join(root, ".grok"))],
+  );
+  const file =
+    "To add it, import the usage file from https://cursor.com/dashboard/usage";
+  if (problem === "encrypted")
+    throw new HttpError(403, "encrypts its login, so it was not read. " + file);
+  if (problem === "unreadable")
+    throw failure.syscall?.startsWith("spawn")
+      ? new HttpError(500, "needs Node 22.13 or newer to be read")
+      : failure;
+  if (problem === "expired")
+    throw new HttpError(
+      401,
+      "has an old login. Open the app, then run this again",
+    );
+  if (!logins.length)
+    throw new HttpError(404, "Grok Build is not signed in on this computer.");
+  const accounts = await Promise.all(
+    logins.map((login) => accountUsage(login, ...yearRange(year))),
+  );
+  const events = accounts.flatMap((account) => account.events);
+  const failed = accounts.map((account) => account.failure).filter(Boolean);
+  if (failed.length && !events.length)
+    throw failed.every((error) => error.rejected)
+      ? new HttpError(401, "did not accept its saved login. " + file)
+      : new HttpError(
+          502,
+          "could not be loaded from cursor.com. Try again later",
+        );
+  if (failed.length)
+    notes.push(
+      "Some Grok Build usage may be missing, because cursor.com did not answer every request. Run this again later to add it.",
+    );
+  // In UTC days, like the file from the dashboard, so importing that as well changes nothing.
+  for (const { time, model, tokens } of events)
+    rows.add(utcDate(time), model, tokens, 1, time);
+}
+
+async function mistralLocal({ rows }) {
+  const roots = await homeRoots();
+  const homes = await accountHomes(
+    "vibe",
+    process.env.VIBE_HOME,
+    undefined,
+    (await t3Folders(roots)).vibe,
+  );
+  const folders = [];
+  for (const home of homes) {
+    folders.push(join(home, "logs", "session"));
+    // The folder can be changed in the settings.
+    const config = await readFile(join(home, "config.toml"), "utf8").catch(
+      () => "",
+    );
+    const moved = config.match(/^\s*save_dir\s*=\s*["'](.+)["']/m)?.[1];
+    if (moved) folders.push(moved.replace(/^~/, homedir()));
   }
+  const files = await logFiles(folders, /^(meta|session_.*)\.json$/);
+  const sessions = await parseAll(files, async (path) => {
+    try {
+      // The rest of these files is prompts and settings.
+      const file = JSON.parse(await readFile(path, "utf8"));
+      const meta = file.metadata ?? file;
+      const config = meta.config ?? meta.agent_config;
+      return {
+        session_id: meta.session_id,
+        parent_session_id: meta.parent_session_id,
+        start_time: meta.start_time,
+        stats: meta.stats,
+        token_usage: meta.token_usage,
+        config: {
+          model_name: config?.model_name,
+          active_model: config?.active_model,
+        },
+      };
+    } catch {
+      return null; // being written
+    }
+  });
+  addTurns(rows, mistralUsage(sessions));
+}
+
+// Adds finished requests, then the days that only a prompt history knows.
+function addTurns(rows, turns, history = []) {
+  const prompts = promptCounter();
+  for (const prompt of history) prompts.add(...prompt);
+  const known = new Set();
+  let model;
+  for (const m of turns) {
+    rows.add(localDate(m.time), m.model, m.tokens, m.requests, m.time);
+    known.add(localDate(m.time));
+    model = m.model;
+  }
+  addPromptDays(rows, known, prompts.days, model);
 }
 
 // ---------- HTTP ----------
 
-const remote = { openai, anthropic, cursor, xai };
+const remote = { openai, anthropic, grokteam: cursor, xai };
 async function geminiLocal({ rows }) {
   const paths = await logFiles(
-    [join(homedir(), ".gemini", "tmp")],
+    (await homeRoots()).map((root) => join(root, ".gemini", "tmp")),
     /^(session-.*\.jsonl?|logs\.json)$/,
   );
   const seen = new Map();
@@ -793,7 +916,12 @@ const local = {
   "gemini-local": geminiLocal,
   "codex-local": codexLocal,
   "claude-local": claudeLocal,
-  "opencode-local": opencodeLocal,
+  "mistral-local": mistralLocal,
+  "grok-local": grokLocal,
+  "grokbuild-local": grokBuildLocal,
+  ...Object.fromEntries(
+    Object.keys(tools).map((id) => [id, (scan) => toolLocal(id, scan)]),
+  ),
 };
 const running = new Map();
 
@@ -875,7 +1003,7 @@ async function usage(req, signal) {
       const rows = rowSet(year);
       running.set(
         id,
-        local[provider]({ year, rows })
+        local[provider]({ year, rows, notes: [] })
           .then(() => rows.list())
           .finally(() => running.delete(id)),
       );
@@ -925,10 +1053,11 @@ export async function api(req, res, next) {
 }
 
 // For the local export command only. HTTP callers still pass through checkLocal.
-export async function scanHistory(provider, year) {
+// Things the user should know are added to `notes`.
+export async function scanHistory(provider, year, notes = []) {
   if (!Object.hasOwn(local, provider))
     throw new Error("Unsupported local provider");
   const rows = rowSet(year);
-  await local[provider]({ year, rows });
+  await local[provider]({ year, rows, notes });
   return rows.list();
 }

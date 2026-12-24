@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyze, newAccountKey } from "./stats.js";
+import { sampleUsage } from "./sample.js";
+import { analyze, newAccountKey, sources } from "./stats.js";
+
+test("the example card only shows known tools", () => {
+  for (const id of Object.keys(sampleUsage())) assert.ok(sources[id], id);
+});
 test("combines providers, counting shared dates only once across leap day", () => {
   const row = (date) => ({
     date: "2024-" + date,

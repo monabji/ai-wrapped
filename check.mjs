@@ -112,7 +112,9 @@ try {
   });
   await p.reload();
   await p.getByLabel("Monthly metric").selectOption("Active days");
-  await p.getByLabel("Provider", { exact: true }).selectOption("cursor");
+  await p
+    .getByLabel("Provider", { exact: true })
+    .selectOption("grokbuild-local");
   await p.getByLabel("Provider", { exact: true }).selectOption("");
   const grid = p.locator("main > .activity .grid i");
   assert.equal(await grid.count(), 365);
@@ -251,7 +253,7 @@ try {
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
   await p.getByText("Manage providers").click();
-  await p.getByLabel("Remove Cursor").click();
+  await p.getByLabel("Remove Grok Build").click();
   assert.equal(await p.locator("main > .metrics").count(), 0);
   await p.getByText("Connect providers").click();
   await p.locator(".source button").nth(2).click();

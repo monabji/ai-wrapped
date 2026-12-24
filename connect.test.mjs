@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { zstdCompressSync } from "node:zlib";
 import { decodeHandoff, encodeHandoff } from "./handoff.js";
 import { importFolder } from "./imports.js";
 
@@ -54,20 +55,54 @@ test("folder import sorts files by tool and skips broken lines", async () => {
       },
     },
   ];
-  const { data, compressed } = await importFolder(
+  const compressed = Uint8Array.from(
+    zstdCompressSync(
+      codex
+        .map((entry) => JSON.stringify(entry).replace("03-01", "04-01"))
+        .join("\n"),
+    ),
+  );
+  const data = await importFolder(
     [
       file("abc.jsonl", '{"usage": broken\nnot json\n' + claude("1", 10)),
       file("old.jsonl", claude("2", 99), Date.UTC(2025, 1)),
       file("rollout-1.jsonl", codex.map(JSON.stringify).join("\n")),
-      file("rollout-2.jsonl.zst", ""),
+      { ...file("rollout-2.jsonl.zst"), arrayBuffer: async () => compressed },
       file("settings.json", "{}"),
+      file(
+        "updates.jsonl",
+        JSON.stringify({
+          timestamp: 1780000000,
+          params: {
+            update: {
+              sessionUpdate: "turn_completed",
+              usage: { inputTokens: 6, outputTokens: 1 },
+            },
+          },
+        }),
+      ),
+      file(
+        "meta.json",
+        JSON.stringify({
+          session_id: "m",
+          start_time: "2026-05-01T12:00:00Z",
+          stats: { session_prompt_tokens: 4, session_completion_tokens: 2 },
+        }),
+      ),
     ],
     2026,
   );
-  assert.equal(compressed, 1);
-  assert.deepEqual(Object.keys(data).sort(), ["claude-local", "codex-local"]);
-  assert.equal(data["claude-local"][0].tokens, 10);
-  assert.equal(data["codex-local"][0].tokens, 8);
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.entries(data).map(([id, rows]) => [id, rows.map((r) => r.tokens)]),
+    ),
+    {
+      "claude-local": [10],
+      "codex-local": [8, 8],
+      "grok-local": [7],
+      "mistral-local": [6],
+    },
+  );
   await assert.rejects(importFolder([file("a.txt", "")], 2026), /No 2026/);
 });
 
@@ -84,7 +119,7 @@ test("folder import adds Claude days whose transcripts are gone", async () => {
       { date: "2026-02-10", tokensByModel: { "claude-x": 999 } },
     ],
   };
-  const { data } = await importFolder(
+  const data = await importFolder(
     [
       file("s.jsonl", claude("1", 10)),
       file("stats-cache.json", JSON.stringify(stats)),

@@ -12,7 +12,7 @@ export function sampleUsage() {
     ["claude-local", "claude-opus-5-5", 5, 11, 1],
     ["claude-local", "claude-sonnet-5-5", 0, 11, 0.45],
     ["codex-local", "gpt-5.3-codex", 1, 11, 0.6],
-    ["cursor", "composer", 0, 7, 0.4],
+    ["grokbuild-local", "composer", 0, 7, 0.4],
     ["gemini-local", "gemini-3-pro", 2, 9, 0.18],
   ];
   const pace = [3, 4, 5, 5, 7, 9, 8, 11, 13, 16, 21, 17];

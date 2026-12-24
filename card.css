@@ -450,10 +450,6 @@ a.button {
   text-decoration: none;
   font-weight: 500;
 }
-.quick details .autoSources {
-  margin-top: 14px;
-}
-
 /* Every scene is 2:1. The frames keep that shape so the whole picture shows. */
 .cardFrame article .panorama :is(img, canvas) {
   object-position: center;

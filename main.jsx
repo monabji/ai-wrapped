@@ -28,6 +28,9 @@ import {
   accountNumber,
   accountsOf,
   newAccountKey,
+  localTools,
+  keepOlder,
+  readSaved,
   sameUsage,
 } from "./stats";
 import { importFiles, importFolder } from "./imports";
@@ -102,18 +105,20 @@ function Modal({ children, close }) {
 }
 const windows = /Windows/.test(navigator.userAgent);
 const mac = /Mac/.test(navigator.userAgent);
-const autoSources = [
-  "claude-local",
-  "codex-local",
-  "gemini-local",
-  "opencode-local",
-];
+const autoSources = localTools.map((name) => name + "-local");
+// The tools' own folders, for people without Node.
+const folders = {
+  "claude-local": "~/.claude",
+  "codex-local": "~/.codex",
+  "gemini-local": "~/.gemini",
+  "mistral-local": "~/.vibe",
+  "grok-local": "~/.grok",
+};
+// Reads every tool unless some are chosen.
 function connectCommand(chosen) {
   const args = [
     ...(location.origin === "https://tokenflex.codes" ? [] : [location.origin]),
-    ...(chosen.length < autoSources.length
-      ? chosen.map((id) => id.replace("-local", ""))
-      : []),
+    ...chosen.map((id) => id.replace("-local", "")),
   ];
   return (
     (windows ? "irm " : "curl -fsSL ") +
@@ -125,32 +130,36 @@ function connectCommand(chosen) {
 // Hosted: one terminal command, or a folder. Local: one button.
 function QuickConnect({ id, busy, onFolder, onScan }) {
   const [copied, setCopied] = useState(false);
-  const [chosen, choose] = useState(autoSources);
+  const [chosen, choose] = useState([]);
   const folder = useRef(),
     code = useRef();
   const picker = (
-    <div className="autoSources" role="group" aria-label="Tools to connect">
-      {autoSources.map((k) => {
-        const on = chosen.includes(k);
-        return (
+    <details className="toolPicker">
+      <summary>
+        {chosen.length
+          ? "Only " + chosen.map((k) => sources[k][0]).join(", ")
+          : "Only some tools"}
+      </summary>
+      <div className="autoSources" role="group" aria-label="Tools to connect">
+        {autoSources.map((k) => (
           <label key={k}>
             <input
               type="checkbox"
-              checked={on}
-              disabled={busy || (on && chosen.length === 1)}
+              checked={chosen.includes(k)}
+              disabled={busy}
               onChange={() =>
                 choose(
                   autoSources.filter((x) =>
-                    x === k ? !on : chosen.includes(x),
+                    x === k ? !chosen.includes(k) : chosen.includes(x),
                   ),
                 )
               }
             />
             {sources[k][0]}
           </label>
-        );
-      })}
-    </div>
+        ))}
+      </div>
+    </details>
   );
   async function copy() {
     try {
@@ -180,31 +189,30 @@ function QuickConnect({ id, busy, onFolder, onScan }) {
   if (!fileOnly)
     return (
       <div className="quick">
-        {picker}
         <button
           type="button"
           className="primary"
           disabled={busy}
-          onClick={() => onScan(chosen)}
+          onClick={() => onScan(chosen.length ? chosen : autoSources)}
         >
           {busy
             ? "Reading usage…"
-            : chosen.length < autoSources.length
+            : chosen.length
               ? "Connect selected"
               : "Connect everything"}
         </button>
         <small>Or paste this in {shell}. It reads the same history:</small>
         {command}
         <div className="quickActions">{copyButton}</div>
+        {picker}
       </div>
     );
   const steps = (
     <>
-      {picker}
       {command}
       <div className="quickActions">
         {copyButton}
-        {id !== "opencode-local" && (
+        {(!id || folders[id]) && (
           <button
             type="button"
             disabled={busy}
@@ -216,13 +224,11 @@ function QuickConnect({ id, busy, onFolder, onScan }) {
       </div>
       <small>
         Paste in {shell} with Node.js installed.
-        {id !== "opencode-local" && (
+        {(!id || folders[id]) && (
           <>
             {" "}
             No Node? Choose{" "}
-            {id
-              ? "~/." + id.replace("-local", "")
-              : "~/.claude, ~/.codex or ~/.gemini"}
+            {id ? folders[id] : "~/.claude, ~/.codex or another tool's folder"}
             {mac
               ? " (press ⌘⇧. to show hidden folders)."
               : windows
@@ -232,6 +238,7 @@ function QuickConnect({ id, busy, onFolder, onScan }) {
           </>
         )}
       </small>
+      {picker}
       <input
         hidden
         type="file"
@@ -284,7 +291,7 @@ function Connect({ year, data, save, remove, close, quick }) {
     try {
       let rows;
       if (folder) {
-        rows = (await importFolder(files, year)).data[id];
+        rows = (await importFolder(files, year))[id];
         if (!rows)
           throw Error("No " + sources[id][0] + " usage found in that folder.");
       } else if (fileOnly || files) rows = await importFiles(files, id, year);
@@ -326,10 +333,13 @@ function Connect({ year, data, save, remove, close, quick }) {
   }
   const local = id.endsWith("-local");
   const [search, setSearch] = useState("");
+  // Many people still know Grok Build by its old name.
   const matches = Object.keys(sources).filter((k) =>
-    sources[k][0].toLowerCase().includes(search.trim().toLowerCase()),
+    (sources[k][0] + (/^grok(build|team)/.test(k) ? " Cursor" : ""))
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
   );
-  const remote = (k) => ["openai", "anthropic", "cursor", "xai"].includes(k);
+  const remote = (k) => ["openai", "anthropic", "grokteam", "xai"].includes(k);
   return (
     <Modal close={close}>
       <div className="connect">
@@ -471,12 +481,14 @@ function Connect({ year, data, save, remove, close, quick }) {
                 <p>
                   {local
                     ? "Read usage from " +
-                      {
+                      ({
                         "gemini-local": "~/.gemini/tmp",
                         "claude-local": "~/.claude/projects",
                         "codex-local": "~/.codex sessions",
                         "opencode-local": "the local OpenCode database",
-                      }[id] +
+                        "grokbuild-local":
+                          "your Grok Build (Cursor) account, with the login saved",
+                      }[id] ?? sources[id][0] + "'s own files") +
                       " on this computer" +
                       (id === "codex-local" || id === "claude-local"
                         ? ", including other account folders such as ~/." +
@@ -507,22 +519,20 @@ function Connect({ year, data, save, remove, close, quick }) {
               </form>
             )}
             <p>
-              {id === "antigravity" &&
-                "Choose a dated Antigravity token usage export. Raw conversation databases are unsupported. "}
-              {id === "cursor" ? (
+              {id === "grokbuild-local" ? (
                 <>
-                  Export the usage CSV from your{" "}
+                  Or export the usage CSV from your{" "}
                   <a
                     href="https://cursor.com/dashboard/usage"
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Cursor dashboard
+                    Grok Build dashboard
                   </a>
                   , then import it here.{" "}
                 </>
               ) : local ? (
-                {
+                ({
                   "claude-local":
                     "Or select JSONL session files from ~/.claude/projects. ",
                   "codex-local":
@@ -531,7 +541,7 @@ function Connect({ year, data, save, remove, close, quick }) {
                     "Or select session JSON or JSONL files from ~/.gemini/tmp. ",
                   "opencode-local":
                     "Or select exported OpenCode session JSON files. ",
-                }[id]
+                }[id] ?? "Or select a file with dated token usage. ")
               ) : (
                 ""
               )}
@@ -837,7 +847,9 @@ function StartOptions({ year, empty, connect, quick }) {
         </h2>
         <p>
           {fileOnly && phone && "Your usage history lives where you code. "}
-          Finds Claude Code, Codex, Gemini CLI and OpenCode on your computer
+          Finds Claude Code, Codex, T3 Code, Grok Build (Cursor), Antigravity,
+          GitHub Copilot, OpenCode and {autoSources.length - 6} more tools on
+          your computer, desktop apps included
           {fileOnly && ", then opens your Wrapped here"}. No sign-in, and your
           chats are never uploaded.
         </p>
@@ -866,7 +878,7 @@ function StartOptions({ year, empty, connect, quick }) {
         </h2>
         <p>
           {fileOnly
-            ? "Import a usage file from Cursor, OpenAI, Anthropic and more."
+            ? "Import a usage file from Grok Build, OpenAI, Anthropic and more."
             : "Read one local source, use an API key or import a usage file."}{" "}
           Use more than one account? Add each one and their usage is combined.
         </p>
@@ -882,9 +894,9 @@ function StartOptions({ year, empty, connect, quick }) {
             {[
               "claude-local",
               "codex-local",
-              "cursor",
+              "grokbuild-local",
               "gemini-local",
-              "antigravity",
+              "antigravity-local",
             ].map((id) => (
               <Logo key={id} id={id} />
             ))}
@@ -912,9 +924,7 @@ function App() {
   }
   const [filter, setFilter] = useState(""),
     [modal, open] = useState("");
-  const [saved, setSaved] = useState(() =>
-    JSON.parse(localStorage.wrapped || "{}"),
-  );
+  const [saved, setSaved] = useState(() => readSaved(localStorage.wrapped));
   const [settings, update] = useState(() => ({
     name: "",
     scene: "aurora-fjord",
@@ -981,7 +991,11 @@ function App() {
     [error, fail] = useState("");
   // Adds several sources in one go, replacing earlier results for the same ones.
   function addAll(found, extra = "") {
-    store({ ...data, ...found });
+    const merged = Object.entries(found).map(([id, rows]) => [
+      id,
+      data?.[id] ? keepOlder(data[id], rows) : rows,
+    ]);
+    store({ ...data, ...Object.fromEntries(merged) });
     setNotice(
       "Connected " +
         Object.keys(found)
@@ -1012,13 +1026,7 @@ function App() {
     error,
     onFolder: (files) =>
       quickly(async () => {
-        const { data: found, compressed } = await importFolder(files, year);
-        addAll(
-          found,
-          compressed
-            ? ` Skipped ${compressed} compressed Codex logs. The command can read them.`
-            : "",
-        );
+        addAll(await importFolder(files, year));
       }),
     onScan: (chosen) =>
       quickly(async () => {
@@ -1066,7 +1074,7 @@ function App() {
     }
     // Keep the tab the command was copied from up to date as well.
     const sync = (e) => {
-      if (e.key === "wrapped") setSaved(JSON.parse(e.newValue || "{}"));
+      if (e.key === "wrapped") setSaved(readSaved(e.newValue));
     };
     addEventListener("storage", sync);
     return () => removeEventListener("storage", sync);

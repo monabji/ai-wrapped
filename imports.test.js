@@ -15,7 +15,7 @@ const row = (date, tokens, requests, model) => ({
 });
 const at = "2025-03-04T12:00:00.000Z";
 
-test("Cursor CSV: uses total, skips errored rows and other years", async () => {
+test("Grok Build CSV: uses total, skips errored rows and other years", async () => {
   const csv = [
     "Date,Kind,Model,Input (w/ Cache Write),Input (w/o Cache Write),Cache Read,Output Tokens,Total Tokens,Cost",
     `${at},Included,auto,1,2,3,4,10,0.1`,
@@ -24,7 +24,7 @@ test("Cursor CSV: uses total, skips errored rows and other years", async () => {
     "2024-01-01T00:00:00Z,Included,auto,0,5,0,0,5,0",
   ].join("\n");
   assert.deepEqual(
-    await importFiles([file("usage.csv", csv)], "cursor", 2025),
+    await importFiles([file("usage.csv", csv)], "grokbuild-local", 2025),
     [row("2025-03-04", 1010, 2, "auto")],
   );
 });
@@ -205,7 +205,7 @@ test("Antigravity accepts dated usage exports", async () => {
           "date,tokens,requests,model\n2026-12-01,42199,53,Gemini",
       },
     ],
-    "antigravity",
+    "antigravity-local",
     2026,
   );
   assert.equal(rows[0].tokens, 42199);

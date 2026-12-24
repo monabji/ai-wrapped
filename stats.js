@@ -2,27 +2,39 @@ export const wrappedYear = 2026;
 export const sources = {
   "claude-local": ["Claude Code", "Claude"],
   "codex-local": ["Codex", "OpenAI"],
-  cursor: ["Cursor", "Cursor"],
+  "grokbuild-local": ["Grok Build", "Grok"],
   "opencode-local": ["OpenCode", "OpenCode"],
   xai: ["Grok", "Grok"],
+  grokteam: ["Grok Build team", "Grok"],
   openai: ["OpenAI", "OpenAI"],
   anthropic: ["Anthropic", "Anthropic"],
   "gemini-local": ["Gemini CLI", "geminicli"],
-  antigravity: ["Antigravity", "antigravity"],
+  "mistral-local": ["Mistral Vibe", "mistral"],
+  "grok-local": ["Grok CLI", "Grok"],
+  "antigravity-local": ["Antigravity", "antigravity"],
+  "copilot-local": ["GitHub Copilot", "githubcopilot"],
+  "cline-local": ["Cline", "cline"],
+  "roocode-local": ["Roo Code", "roocode"],
+  "kilocode-local": ["Kilo Code", "kilocode"],
+  "amp-local": ["Amp", "amp"],
+  "droid-local": ["Droid", ""],
+  "goose-local": ["Goose", "goose"],
+  "kimi-local": ["Kimi Code", "kimi"],
+  "qwen-local": ["Qwen Code", "qwen"],
+  "pi-local": ["Pi", "pi"],
+  "openclaw-local": ["OpenClaw", "openclaw"],
+  "hermes-local": ["Hermes", "hermesagent"],
+  "zed-local": ["Zed", ""],
+  "muse-local": ["Muse Code", "muse"],
   gemini: ["Gemini", "Gemini"],
   chatgpt: ["ChatGPT", "OpenAI"],
-  githubcopilot: ["GitHub Copilot", "githubcopilot"],
-  roocode: ["Roo Code", "roocode"],
   bedrock: ["AWS Bedrock", "bedrock"],
   azure: ["Azure OpenAI", "azure"],
   lmstudio: ["LM Studio", "lmstudio"],
   google: ["Vertex AI", "google"],
   copilot: ["MS Copilot", "copilot"],
   windsurf: ["Windsurf", "windsurf"],
-  cline: ["Cline", "cline"],
   kiro: ["Kiro", "kiro"],
-  amp: ["Amp", "amp"],
-  goose: ["Goose", "goose"],
   trae: ["Trae", "trae"],
   openrouter: ["OpenRouter", "openrouter"],
   ollama: ["Ollama", "ollama"],
@@ -47,6 +59,32 @@ export const sources = {
   moonshot: ["Moonshot", "moonshot"],
   other: ["Other", ""],
 };
+// The tools the connect command looks for, by the name it takes.
+export const localTools = Object.keys(sources)
+  .filter((id) => id.endsWith("-local"))
+  .map((id) => id.slice(0, -6));
+// These could only be imported from files before, under other ids.
+const renamed = {
+  antigravity: "antigravity-local",
+  githubcopilot: "copilot-local",
+  roocode: "roocode-local",
+  cline: "cline-local",
+  amp: "amp-local",
+  goose: "goose-local",
+  cursor: "grokbuild-local",
+};
+// Everything saved in this browser: { 2026: { source: rows } }.
+export function readSaved(text) {
+  const saved = JSON.parse(text || "{}");
+  for (const [year, data] of Object.entries(saved))
+    saved[year] = Object.fromEntries(
+      Object.entries(data).map(([key, rows]) => [
+        key.replace(/^[^#]+/, (id) => renamed[id] ?? id),
+        rows,
+      ]),
+    );
+  return saved;
+}
 // Saved keys are a source id, plus "#2", "#3"... for further accounts of that source.
 export const providerOf = (key) => key.split("#")[0];
 export const accountNumber = (key) => Number(key.split("#")[1] ?? 1);
@@ -65,6 +103,15 @@ const fingerprint = (rows) =>
     .sort()
     .join("\n");
 export const sameUsage = (a, b) => fingerprint(a) === fingerprint(b);
+// Tools delete old logs. Days an earlier scan still had tokens for are kept when a new one has none.
+export function keepOlder(before, now) {
+  const has = new Set(now.filter((r) => r.tokens).map((r) => r.date));
+  const older = before.filter((r) => r.tokens && !has.has(r.date));
+  const dates = new Set(older.map((r) => r.date));
+  return [...now.filter((r) => !dates.has(r.date)), ...older].sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
+}
 export const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(
   " ",
 );
@@ -104,6 +151,9 @@ export function analyze(data, year) {
   const breakdown = [...totals]
     .map(([id, total]) => ({ id, total }))
     .sort((a, b) => b.total - a.total);
+  // Account totals come without model names. They count, but are not a model to rank.
+  const named = [...models].filter(([model]) => model !== "unknown");
+  const ranked = named.length ? named : [...models];
   const days = [];
   for (let t = Date.UTC(year, 0); t < Date.UTC(year + 1, 0); t += day) {
     const date = new Date(t).toISOString().slice(0, 10);
@@ -124,8 +174,8 @@ export function analyze(data, year) {
       };
     }),
     breakdown,
-    modelCount: models.size,
-    topModels: [...models].sort((a, b) => b[1] - a[1]).slice(0, 3),
+    modelCount: ranked.length,
+    topModels: ranked.sort((a, b) => b[1] - a[1]).slice(0, 3),
     peak: monthly.some(Boolean)
       ? months[monthly.indexOf(Math.max(...monthly))]
       : null,
