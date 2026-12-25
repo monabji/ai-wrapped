@@ -79,6 +79,7 @@ try {
   const reduced = await frame();
   await p.waitForTimeout(300);
   assert.equal(reduced === (await frame()), true);
+  await p.emulateMedia({ reducedMotion: "no-preference" });
   for (const scene of [
     "Black hole",
     "Bonsai",
@@ -286,6 +287,10 @@ try {
     ["GIF", "PNG", "Video"],
   );
   assert.equal(await formats.first().getAttribute("aria-pressed"), "true");
+  assert.equal(
+    await p.getByRole("button", { name: "Pause", exact: true }).count(),
+    1,
+  );
   await formats.nth(1).click();
   await tab(/^Text/);
   await p.getByRole("button", { name: "I came. I saw. I prompted." }).click();

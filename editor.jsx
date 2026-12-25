@@ -532,7 +532,9 @@ export function Editor({ mode, s, config, update, filter }) {
   const [tab, setTab] = useState("Background");
   const [picked, pick] = useState("GIF");
   const format = animated ? picked : "PNG";
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(
+    () => animated && !matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
   // The preview pauses meanwhile, which leaves more of the computer for the export.
   const [busy, setBusy] = useState(false);
   // Whether the two charts have months of their own. Kept here to survive a tab change.
