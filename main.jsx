@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Glyph, isAnimated, Title } from "./terminal";
 import { Brand, Card, sizes } from "./card";
@@ -99,9 +100,39 @@ function connectCommand(chosen) {
     (args.length ? " - " + args.join(" ") : "")
   );
 }
-// Hosted: one terminal command, or a folder. Local: one button.
-function QuickConnect({ id, busy, onFolder, onScan }) {
+// A row of dots that ripples while something is being read. With a count, the
+// finished part stays lit.
+function Working({ children, done = 0, total }) {
+  const count = 24;
+  return (
+    <div className="working">
+      <div className="workingDots" aria-hidden="true">
+        {Array.from({ length: count }, (_, i) => (
+          <i
+            key={i}
+            className={total && i < (done / total) * count ? "lit" : undefined}
+            style={{ animationDelay: i * 70 - count * 70 + "ms" }}
+          />
+        ))}
+      </div>
+      <p role="status">{children}</p>
+    </div>
+  );
+}
+// Hosted: a button that copies one terminal command and waits for its results, or a
+// folder. A web page cannot read the tools' files itself. Local: one button.
+function QuickConnect({ id, busy, progress, onFolder, onScan }) {
   const [copied, setCopied] = useState(false);
+  // "waiting" for the command to be run, then "done" once its results are saved
+  const [stage, setStage] = useState("");
+  const [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    if (stage !== "waiting") return;
+    // The command opens the results in a new tab, which leaves a mark for this one.
+    const finish = (e) => e.key === "connected" && setStage("done");
+    addEventListener("storage", finish);
+    return () => removeEventListener("storage", finish);
+  }, [stage]);
   const [chosen, choose] = useState([]);
   const folder = useRef(),
     code = useRef();
@@ -136,11 +167,18 @@ function QuickConnect({ id, busy, onFolder, onScan }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(connectCommand(chosen));
+      setBlocked(false);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
+      setBlocked(true);
       getSelection().selectAllChildren(code.current);
     }
+  }
+  function connect() {
+    // The command is on the page before it is selected, should copying be blocked.
+    flushSync(() => setStage("waiting"));
+    copy();
   }
   const shell = windows ? "PowerShell" : "Terminal";
   const command = (
@@ -148,13 +186,11 @@ function QuickConnect({ id, busy, onFolder, onScan }) {
       {connectCommand(chosen)}
     </code>
   );
+  const connectLabel = chosen.length
+    ? "Connect selected"
+    : "Connect everything";
   const copyButton = (
-    <button
-      type="button"
-      className={fileOnly ? "primary" : undefined}
-      onClick={copy}
-      aria-live="polite"
-    >
+    <button type="button" onClick={copy} aria-live="polite">
       {copied ? "Copied ✓" : "Copy command"}
     </button>
   );
@@ -167,12 +203,15 @@ function QuickConnect({ id, busy, onFolder, onScan }) {
           disabled={busy}
           onClick={() => onScan(chosen.length ? chosen : autoSources)}
         >
-          {busy
-            ? "Reading usage…"
-            : chosen.length
-              ? "Connect selected"
-              : "Connect everything"}
+          {connectLabel}
         </button>
+        {busy && (
+          <Working {...progress}>
+            {progress
+              ? `Reading ${progress.name} · ${progress.done + 1} of ${progress.total}`
+              : "Reading usage…"}
+          </Working>
+        )}
         <small>Or paste this in {shell}. It reads the same history:</small>
         {command}
         <div className="quickActions">{copyButton}</div>
@@ -181,21 +220,48 @@ function QuickConnect({ id, busy, onFolder, onScan }) {
     );
   const steps = (
     <>
-      {command}
       <div className="quickActions">
-        {copyButton}
+        <button
+          type="button"
+          className="primary"
+          disabled={busy}
+          onClick={connect}
+        >
+          {connectLabel}
+        </button>
         {(!id || folders[id]) && (
           <button
             type="button"
             disabled={busy}
             onClick={() => folder.current.click()}
           >
-            {busy ? "Reading…" : "Choose folder"}
+            Choose folder
           </button>
         )}
       </div>
+      {busy && <Working>Reading your folder…</Working>}
+      {stage === "waiting" && (
+        <div className="waiting">
+          <Working>
+            {blocked
+              ? "Copy the command below, paste"
+              : "Command copied. Paste"}{" "}
+            it in {shell} and press Enter. Waiting for your results…
+          </Working>
+          {command}
+          <div className="quickActions">
+            {copyButton}
+            <button type="button" onClick={() => setStage("")}>
+              Stop waiting
+            </button>
+          </div>
+        </div>
+      )}
+      {stage === "done" && (
+        <p role="status">Connected. Your usage is on this page now.</p>
+      )}
       <small>
-        Paste in {shell} with Node.js installed.
+        Copies one command to paste in {shell}. It needs Node.js.
         {(!id || folders[id]) && (
           <>
             {" "}
@@ -231,7 +297,8 @@ function QuickConnect({ id, busy, onFolder, onScan }) {
           <SendToLaptop year={year} command={connectCommand(chosen)} />
           <details className="agentPrompt">
             <summary>Show the command</summary>
-            {steps}
+            {command}
+            {copyButton}
           </details>
         </>
       ) : (
@@ -539,7 +606,7 @@ function Connect({ year, data, save, remove, close, quick }) {
               <Glyph>{"↑"}</Glyph>
               Import files
             </button>
-            {busy && <p role="status">Reading usage…</p>}
+            {busy && !(fileOnly && local) && <Working>Reading usage…</Working>}
             {error && <p role="alert">{error}</p>}
           </>
         )}
@@ -723,6 +790,7 @@ function App() {
     open("");
   }
   const [busy, setBusy] = useState(false),
+    [progress, setProgress] = useState(null),
     [notice, setNotice] = useState(""),
     [error, fail] = useState("");
   // Adds several sources in one go, replacing earlier results for the same ones.
@@ -754,10 +822,12 @@ function App() {
       fail(e.message);
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }
   const quick = {
     busy,
+    progress,
     notice,
     error,
     onFolder: (files) =>
@@ -768,7 +838,12 @@ function App() {
       quickly(async () => {
         const found = {};
         let problem;
-        for (const provider of chosen) {
+        for (const [done, provider] of chosen.entries()) {
+          setProgress({
+            done,
+            total: chosen.length,
+            name: sources[provider][0],
+          });
           const res = await fetch("/api/usage", {
             method: "POST",
             headers: { "content-type": "application/json" },
@@ -806,6 +881,7 @@ function App() {
         )
           return;
         addAll(found);
+        localStorage.connected = Date.now(); // ends the wait in the first tab
       });
     }
     // Keep the tab the command was copied from up to date as well.

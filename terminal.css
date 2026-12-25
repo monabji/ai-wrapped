@@ -772,3 +772,54 @@ article > footer.cardDomain {
 .quick > .primary + small {
   margin-bottom: 8px;
 }
+
+/* Something is being read, here or in the terminal */
+.working {
+  margin: 14px 0;
+}
+.workingDots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 12px;
+  margin-bottom: 8px;
+}
+.workingDots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.25;
+  /* Only opacity and transform, which keep moving while a large file is read. */
+  animation: working 1.68s ease-in-out infinite;
+}
+.workingDots i.lit {
+  opacity: 1;
+  animation: none;
+}
+@keyframes working {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.45);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.quick .working p,
+.connect .working p {
+  margin: 0;
+  font-size: 12px;
+  color: #eee;
+}
+.waiting {
+  margin-top: 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .workingDots i {
+    animation: none;
+  }
+}

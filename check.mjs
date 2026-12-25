@@ -3,6 +3,7 @@ import { createServer } from "vite";
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
+import { encodeHandoff } from "./handoff.js";
 const server = await createServer({ server: { port: 0 } });
 await server.listen();
 const errors = [];
@@ -364,6 +365,37 @@ try {
     .waitFor({ timeout: 2500 });
   assert.equal(await p.locator("main > .insights .timing").count(), 0);
   assert.equal(await p.locator(".leaders b").first().innerText(), "Test");
+  // The hosted site copies a command, then waits for the tab that the command opens.
+  const hosted = await createServer({ mode: "hosted", server: { port: 0 } });
+  await hosted.listen();
+  try {
+    const url = hosted.resolvedUrls.local[0];
+    const visitor = await browser.newContext({
+      permissions: ["clipboard-read", "clipboard-write"],
+    });
+    const first = await visitor.newPage();
+    first.on("pageerror", (e) => errors.push(e));
+    await first.goto(url);
+    await first.getByRole("button", { name: "Connect everything" }).click();
+    await first.getByText("Waiting for your results").waitFor();
+    assert.match(
+      await first.evaluate(() => navigator.clipboard.readText()),
+      /connect\.mjs \| node/,
+    );
+    const link = await encodeHandoff({
+      "claude-local": [
+        { date: "2026-02-10", model: "a", tokens: 5, requests: 1 },
+      ],
+    });
+    const second = await visitor.newPage();
+    await second.goto(url + link);
+    await first.getByText("Your usage is on this page now").waitFor();
+    assert.equal(await first.locator("main > .metrics").count(), 1);
+    assert.equal(await first.locator(".working").count(), 0);
+    await visitor.close();
+  } finally {
+    await hosted.close();
+  }
   const [gif, video] = await animations;
   assert.equal(gif.toString("ascii", 0, 6), "GIF89a");
   assert.deepEqual([gif.readUInt16LE(6), gif.readUInt16LE(8)], [1080, 1920]);

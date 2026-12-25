@@ -61,6 +61,37 @@ async function handOver(link) {
   openBrowser(url);
 }
 
+// A line that keeps moving while files are read. Left out when the output is saved.
+function spinner() {
+  const live = process.stdout.isTTY;
+  const started = Date.now();
+  let name = "";
+  let turn = 0;
+  const clear = () => live && process.stdout.write("\r\x1b[K");
+  const draw = () => {
+    const seconds = Math.floor((Date.now() - started) / 1000);
+    const at = turn++ % 10;
+    const bar = "-".repeat(at) + "=>" + "-".repeat(10 - at);
+    process.stdout.write(`\r\x1b[K  [${bar}] Reading ${name} (${seconds}s)`);
+  };
+  const timer = live && setInterval(draw, 120);
+  return {
+    show(next) {
+      name = next;
+      if (live) draw();
+    },
+    print(line) {
+      clear();
+      console.log(line);
+      if (live) draw();
+    },
+    stop() {
+      clearInterval(timer);
+      clear();
+    },
+  };
+}
+
 // Node 22 and 23 announce that their SQLite support is experimental.
 process.removeAllListeners("warning");
 
@@ -89,13 +120,15 @@ async function run() {
     scan.catch(() => {}); // reported below, in order
     return [id, scan];
   });
+  const status = spinner();
   const slow = setTimeout(
     () =>
-      console.log("  Still reading. A large history takes a few minutes.\n"),
+      status.print("  Still reading. A large history takes a few minutes.\n"),
     15_000,
   );
   const missing = [];
   for (const [id, scan] of scans) {
+    status.show(sources[id][0]);
     let result;
     try {
       const rows = await scan;
@@ -108,10 +141,11 @@ async function run() {
       if (error.status !== 404)
         result = error.status ? error.message : "could not be read";
     }
-    if (result) console.log("  " + sources[id][0].padEnd(18) + result);
+    if (result) status.print("  " + sources[id][0].padEnd(18) + result);
     else missing.push(sources[id][0]);
   }
   clearTimeout(slow);
+  status.stop();
   if (missing.length)
     console.log("\nNothing found for " + missing.join(", ") + ".");
   if (
