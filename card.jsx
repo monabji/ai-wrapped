@@ -15,9 +15,9 @@ import { sources } from "./stats";
 
 // Drawn at half size and exported at 2x.
 export const sizes = {
+  story: { title: "Story", width: 540, height: 960, hint: "Stories, Reels" },
   post: { title: "Post", width: 540, height: 675, hint: "4:5 feeds" },
   wide: { title: "Wide", width: 800, height: 450, hint: "X, LinkedIn" },
-  story: { title: "Story", width: 540, height: 960, hint: "Stories, Reels" },
 };
 export const pixels = ({ width, height }) => width * 2 + " × " + height * 2;
 

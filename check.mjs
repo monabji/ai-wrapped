@@ -178,6 +178,12 @@ try {
   assert.equal(await p.locator(".exampleTag").count(), 0);
   const size = (name) =>
     p.getByLabel("Card size").getByRole("button", { name }).click();
+  const choices = p.getByLabel("Card size").getByRole("button");
+  assert.deepEqual(
+    (await choices.allInnerTexts()).map((text) => text.trim()),
+    ["Story", "Post", "Wide"],
+  );
+  assert.equal(await choices.first().getAttribute("aria-pressed"), "true");
   await size(/Story/);
   assert.equal(
     await p.locator("dialog article footer").innerText(),

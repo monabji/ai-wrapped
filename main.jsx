@@ -675,7 +675,7 @@ function App() {
     color: Object.keys(colors)[0],
     match: true,
     visible: fields,
-    size: "post",
+    size: "story",
     ...savedDesign(),
   }));
   // The connector opens a new tab, which should show the same design.
