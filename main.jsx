@@ -971,6 +971,13 @@ function App() {
           <a href={sponsorLink}>[ sponsor this website ]</a>{" "}
           <a href="https://ascii.rest/" target="_blank" rel="noreferrer">
             [ art by ascii.rest ]
+          </a>{" "}
+          <a
+            href="https://www.ascii-magic.com/ascii"
+            target="_blank"
+            rel="noreferrer"
+          >
+            [ and ascii magic ]
           </a>
         </footer>
       </main>

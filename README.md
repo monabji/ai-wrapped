@@ -93,4 +93,4 @@ The site has a prompt you can copy so your agent makes the PNG for you. From a c
 
 ## Credits
 
-Color scenes are from [ascii.rest](https://ascii.rest) by bas3line ([MIT](public/ascii-rest-license.txt)). Provider logos are from LobeHub Icons ([MIT](public/icons-license.txt)).
+Color scenes are from [ascii.rest](https://ascii.rest) by bas3line ([MIT](public/ascii-rest-license.txt)) and [ASCII Magic](https://www.ascii-magic.com/ascii) ([MIT](public/ascii-magic-license.txt)), including a photo by [César Couto](https://unsplash.com/photos/ZGx6vRlEySY) on Unsplash. Provider logos are from LobeHub Icons ([MIT](public/icons-license.txt)).

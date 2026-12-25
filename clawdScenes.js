@@ -1,19 +1,10 @@
 // Clawd scenes, drawn on a canvas and reduced to the same 200 × 100 dot grid as the
 // ascii.rest pieces. They follow that library's piece format, but need a browser.
-const W = 200,
-  H = 100,
-  Z = 8,
-  loop = 12;
+import { halftone, meta, W, H } from "./halftone.js";
+const Z = 8,
+  { loop } = meta;
 const claude =
   "M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z";
-// Every color with four bits per channel.
-const palette = Array.from(
-  { length: 4096 },
-  (_, i) =>
-    "#" + [...i.toString(16).padStart(3, "0")].map((v) => v + v).join(""),
-);
-export const meta = { cols: W, rows: H, loop, ground: "#05070c", palette };
-
 const create = (id) => () => {
   const canvas = document.createElement("canvas");
   canvas.width = W * Z;
@@ -200,15 +191,11 @@ const create = (id) => () => {
     },
   }[id];
 
-  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(
-    (v) => v / 16 - 0.47,
-  );
-  const COVER = [0, 0.3, 0.6, 1];
   return (time, { color }) => {
     t = time % loop;
     seed = 7;
     draw();
-    // Average each cell, then trade brightness for dot size with ordered dither
+    // Average each cell
     const { data } = c.getImageData(0, 0, canvas.width, canvas.height);
     const sums = new Float64Array(W * H * 3);
     for (let y = 0, k = 0; y < H * Z; y++)
@@ -218,28 +205,10 @@ const create = (id) => () => {
         sums[at + 1] += data[k + 1];
         sums[at + 2] += data[k + 2];
       }
-    let text = "";
-    for (let y = 0, at = 0; y < H; y++) {
-      if (y) text += "\n";
-      for (let x = 0; x < W; x++, at++) {
-        const rgb = [0, 1, 2].map((n) => sums[at * 3 + n] / (Z * Z * 255));
-        const peak = Math.max(...rgb, 1e-4);
-        const level = Math.min(1, Math.pow(peak, 0.9) * 1.12);
-        const step = Math.max(
-          0,
-          Math.min(3, Math.round(level * 3 + BAYER[(y & 3) * 4 + (x & 3)])),
-        );
-        const gain =
-          (0.3 + 0.7 * (step ? Math.min(1, (level + 0.06) / COVER[step]) : 0)) /
-          peak;
-        color[at] = rgb.reduce(
-          (sum, v) => sum * 16 + Math.round(Math.min(1, v * gain) * 15),
-          0,
-        );
-        text += " ·•●"[step];
-      }
-    }
-    return text;
+    return halftone(
+      sums.map((v) => v / (Z * Z * 255)),
+      color,
+    );
   };
 };
 export const dawn = { meta, default: create("clawd-dawn") };

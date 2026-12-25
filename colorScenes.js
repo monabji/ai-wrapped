@@ -37,6 +37,16 @@ export const pieces = {
   "lava-wall": () => import("./vendor/ascii.rest/pieces/lava-wall.ts"),
   "clawd-dawn": () => import("./clawdScenes.js").then((m) => m.dawn),
   "clawd-terminal": () => import("./clawdScenes.js").then((m) => m.terminal),
+  "ocean-palms": () => import("./magicScenes.js").then((m) => m.oceanSunset()),
+  "retro-synth": () => import("./magicScenes.js").then((m) => m.retroSynth),
+  "sea-torii": () => import("./magicScenes.js").then((m) => m.seaTorii),
+  "wireframe-city": () =>
+    import("./magicScenes.js").then((m) => m.wireframeCity),
+  "nebula-drift": () => import("./magicScenes.js").then((m) => m.nebula),
+  "julia-color": () => import("./magicScenes.js").then((m) => m.julia),
+  "lorenz-butterfly": () => import("./magicScenes.js").then((m) => m.lorenz),
+  "mandelbrot-zoom": () => import("./magicScenes.js").then((m) => m.mandelbrot),
+  "pipe-flyer": () => import("./magicScenes.js").then((m) => m.pipeFlyer),
 };
 
 // These scenes only use three dots. Their pixels are fixed here (6 × 6, opacity in

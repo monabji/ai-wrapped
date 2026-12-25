@@ -27,7 +27,7 @@ try {
       continue;
     }
     const { meta, default: create } = await pieces[id]();
-    const color = new Uint8Array(meta.cols * meta.rows);
+    const color = new Uint16Array(meta.cols * meta.rows);
     const lines = create()(stillAt(id), { color }).split("\n");
     const uris = await page.evaluate(
       ({ lines, color, meta }) => {

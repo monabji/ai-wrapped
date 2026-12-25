@@ -264,14 +264,14 @@ try {
   const swatches = p.locator(".swatches button");
   assert.equal(await swatches.count(), 12);
   const names = new Set();
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     for (const label of await swatches.evaluateAll((all) =>
       all.map((el) => el.ariaLabel),
     ))
       names.add(label);
     await p.getByRole("button", { name: "Next backgrounds" }).click();
   }
-  assert.equal(names.size, 36);
+  assert.equal(names.size, 45);
   await p.getByRole("button", { name: "Kyoto dusk" }).click();
   await tab(/^Text/);
   await p.getByRole("button", { name: "I came. I saw. I prompted." }).click();
