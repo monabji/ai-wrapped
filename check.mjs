@@ -280,6 +280,13 @@ try {
   }
   assert.equal(names.size, 45);
   await p.getByRole("button", { name: "Kyoto dusk" }).click();
+  const formats = p.getByLabel("File type").getByRole("button");
+  assert.deepEqual(
+    (await formats.allInnerTexts()).map((text) => text.trim()),
+    ["GIF", "PNG", "Video"],
+  );
+  assert.equal(await formats.first().getAttribute("aria-pressed"), "true");
+  await formats.nth(1).click();
   await tab(/^Text/);
   await p.getByRole("button", { name: "I came. I saw. I prompted." }).click();
   assert.equal(await cells.count(), 153);

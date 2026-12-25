@@ -530,7 +530,7 @@ export function Editor({ mode, s, config, update, filter }) {
   const timing = !!(timed && config.timing);
   const animated = isAnimated(scene);
   const [tab, setTab] = useState("Background");
-  const [picked, pick] = useState("PNG");
+  const [picked, pick] = useState("GIF");
   const format = animated ? picked : "PNG";
   const [playing, setPlaying] = useState(false);
   // The preview pauses meanwhile, which leaves more of the computer for the export.
@@ -639,7 +639,7 @@ export function Editor({ mode, s, config, update, filter }) {
           {animated && (
             <Segments
               label="File type"
-              options={["PNG", "GIF", "Video"].map((id) => [id, id])}
+              options={["GIF", "PNG", "Video"].map((id) => [id, id])}
               value={format}
               disabled={busy}
               onChange={(id) => {
