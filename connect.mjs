@@ -57,7 +57,11 @@ async function handOver(link) {
     server.listen(0, "127.0.0.1", resolve);
   });
   const url = `http://127.0.0.1:${server.address().port}${path}`;
-  console.log("\nOpening your browser. If nothing happens, visit:\n" + url);
+  console.log(
+    "\nOpening your browser. If nothing happens, open this on this computer within 3 minutes:\n" +
+      url +
+      `\nIt works once and takes you to ${new URL(link).host}.`,
+  );
   openBrowser(url);
 }
 
@@ -126,7 +130,7 @@ async function run() {
       status.print("  Still reading. A large history takes a few minutes.\n"),
     15_000,
   );
-  const missing = [];
+  const missing = new Set();
   for (const [id, scan] of scans) {
     status.show(sources[id][0]);
     let result;
@@ -141,17 +145,12 @@ async function run() {
       if (error.status !== 404)
         result = error.status ? error.message : "could not be read";
     }
-    if (result) status.print("  " + sources[id][0].padEnd(18) + result);
-    else missing.push(sources[id][0]);
+    if (!result) missing.add(id);
+    status.print("  " + sources[id][0].padEnd(18) + (result ?? "none found"));
   }
   clearTimeout(slow);
   status.stop();
-  if (missing.length)
-    console.log("\nNothing found for " + missing.join(", ") + ".");
-  if (
-    only.includes("grokbuild") &&
-    missing.includes(sources["grokbuild-local"][0])
-  )
+  if (only.includes("grokbuild") && missing.has("grokbuild-local"))
     notes.push(
       "To read Grok Build or Grok Bot usage, sign in to the Grok Build app on this computer. Grok Bot uses the same account.",
     );
@@ -160,7 +159,6 @@ async function run() {
       "Grok Build and Grok Bot keep your usage online. It came from cursor.com, with the login saved on this computer.",
     );
   for (const note of notes) console.log("\n" + note);
-  const claude = data["claude-local"];
   const deleted = (rows, test) =>
     new Set(rows.filter(test).map((r) => r.date)).size;
   const rows = Object.values(data).flat();
@@ -174,15 +172,6 @@ async function run() {
   if (activeOnly)
     console.log(
       `\nLogs for ${activeOnly} of these days were deleted, but a record of the prompts remains.\nThey count for streaks and active days. Their tokens are lost.`,
-    );
-  if (
-    !estimates &&
-    !activeOnly &&
-    claude &&
-    Date.now() - Date.parse(claude[0].date) < 35 * 86400000
-  )
-    console.log(
-      `\nClaude Code usage starts on ${claude[0].date}. It deletes logs after 30 days, and no older history was found on this computer.`,
     );
   if (!Object.keys(data).length) throw Error(`No ${year} usage found.`);
 

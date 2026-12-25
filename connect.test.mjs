@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { zstdCompressSync } from "node:zlib";
 import { decodeHandoff, encodeHandoff } from "./handoff.js";
 import { importFolder } from "./imports.js";
+import { localTools, sources } from "./stats.js";
 
 const row = { date: "2026-02-10", model: "a", tokens: 5, requests: 1 };
 const claude = (id, tokens) =>
@@ -135,7 +136,7 @@ test("folder import adds Claude days whose transcripts are gone", async () => {
   );
 });
 
-test("connector prints a link when there is no browser", async () => {
+test("connector lists every tool and prints a link without a browser", async () => {
   const home = await mkdtemp(join(tmpdir(), "connect-"));
   try {
     const dir = join(home, ".claude", "projects", "p");
@@ -143,7 +144,7 @@ test("connector prints a link when there is no browser", async () => {
     await writeFile(join(dir, "s.jsonl"), claude("1", 10));
     const child = spawn(
       process.execPath,
-      ["connect.mjs", "http://localhost:1234", "claude"],
+      ["connect.mjs", "http://localhost:1234"],
       {
         env: {
           PATH: process.env.PATH,
@@ -156,6 +157,16 @@ test("connector prints a link when there is no browser", async () => {
     let out = "";
     child.stdout.on("data", (chunk) => (out += chunk));
     await new Promise((resolve) => child.on("close", resolve));
+    const lines = out.split("\n");
+    for (const tool of localTools) {
+      const name = sources[tool + "-local"][0];
+      const line = lines.find((l) => l.startsWith("  " + name.padEnd(18)));
+      assert.equal(
+        line?.slice(20),
+        tool === "claude" ? "10 tokens on 1 day" : "none found",
+        name,
+      );
+    }
     const link = new URL(out.match(/http:\/\/localhost:1234\/\S+/)[0]);
     const data = await decodeHandoff(link.hash);
     assert.equal(data["claude-local"][0].tokens, 10);
