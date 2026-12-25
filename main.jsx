@@ -33,6 +33,7 @@ import {
 import { importFiles, importFolder } from "./imports";
 import { decodeHandoff, handoffPrefix } from "./handoff";
 import { sponsor, sponsorLink } from "./sponsors";
+import { countVisit } from "./count";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-600.css";
@@ -42,6 +43,7 @@ import "./card.css";
 import "./editor.css";
 
 const fileOnly = import.meta.env.MODE === "hosted";
+countVisit();
 
 function Sponsor() {
   return (

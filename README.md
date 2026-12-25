@@ -59,7 +59,7 @@ Open the address it prints. This version can also scan your local logs and fetch
 - The connect command puts those totals after the `#` in the link. Browsers don't send that part to the server.
 - To load Grok Build usage, the command sends the login saved by the app to cursor.com and nowhere else. It doesn't store or change it. To leave Grok Build out, name the tools you want.
 - The local version passes admin keys to the provider and doesn't save them.
-- The public site logs each image export with the time, button, card size and whether this browser exported before. It stores no IP address or usage data.
+- The public site logs each image export with the time, button, card size and whether this browser exported before. If you came from a tagged link such as `?from=reddit`, it also logs that visit and tag, and the tag with each export. It stores no IP address or usage data.
 
 ## Good to know
 

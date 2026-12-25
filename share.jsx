@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { Glyph, isAnimated, artifactRenderer, gifTime } from "./terminal";
 import { isColor } from "./scenes";
 import { compact } from "./stats";
-import { countExport } from "./count";
+import { countExport, linkTag } from "./count";
 
 const site = "https://tokenflex.codes";
 const touch = matchMedia("(pointer: coarse)").matches;
@@ -282,7 +282,9 @@ export const phone =
 // Usage lives on a computer, so a phone can only pass the page along.
 export function SendToLaptop({ year, command }) {
   const [copied, setCopied] = useState(false);
-  const link = location.origin + "/";
+  // Keeps the tag, so a card made on the laptop still counts for the original link.
+  const from = linkTag();
+  const link = location.origin + "/" + (from ? "?from=" + from : "");
   const title = "Make my " + year + " AI Wrapped";
   const mail =
     "mailto:?subject=" +

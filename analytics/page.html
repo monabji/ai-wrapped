@@ -38,6 +38,10 @@
   .tip { position:absolute; top:0; transform:translateX(-50%); background:#000; border:1px solid var(--line); border-radius:6px; padding:3px 8px; white-space:nowrap; pointer-events:none; font-size:12px; }
   .verdict { font-size:12.5px; }
   .note { border-left:3px solid var(--warn); padding-left:10px; margin-top:12px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:6px 0; text-align:right; font-weight:400; font-variant-numeric:tabular-nums; border-top:1px solid var(--line); }
+  thead th { color:var(--muted); font-size:12.5px; border:0; }
+  th:first-child { text-align:left; }
   details { margin-top:8px; color:var(--muted); font-size:12.5px; }
   #error { border-color:var(--bad); margin-bottom:12px; }
 </style>
@@ -154,6 +158,16 @@ function exportsCard(d) {
   return section;
 }
 
+function linksCard(d) {
+  const section = card("Tagged links", "Share tokenflex.codes/?from=reddit, with a different word for each place. A person counts for the first tagged link they opened.");
+  section.classList.add("wide");
+  if (!d.links.length) section.append(el("p", { className: "muted" }, "No visits from tagged links in this period."));
+  else section.append(el("table", {},
+    el("thead", {}, el("tr", {}, ["Link", "Visits", "People who made a card", "Images"].map((t) => el("th", { scope: "col" }, t)))),
+    el("tbody", {}, d.links.map((l) => el("tr", {}, el("th", { scope: "row" }, l.tag), [l.visits, l.people, l.images].map((n) => el("td", {}, number(n))))))));
+  return section;
+}
+
 function summary(d) {
   const lines = [];
   const top = d.referrers.find((r) => r[1] && r[0] !== "" && r[0] !== "tokenflex.codes");
@@ -191,6 +205,8 @@ function render(d) {
       tile("Data sent", (d.bytes / 1e6).toFixed(d.bytes < 1e8 ? 1 : 0) + " MB", "Free on your plan. No action needed.")),
     el("div", { className: "grid", style: "margin-top:12px" },
       card("From visit to image", "Each step is measured differently, so compare them roughly. People can also upload files without the command.", bars(steps, (x) => x))),
+    heading("Which links work?"),
+    grid(linksCard(d)),
     heading("Visitors"),
     grid(
       el("section", { className: "card wide" }, el("h2", {}, "Visits over time"), chart(buckets(d.hours, d.range), "visits")),

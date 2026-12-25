@@ -4,6 +4,7 @@ import { execFile } from "node:child_process";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
+import { linkReport } from "./links.mjs";
 
 const domain = "tokenflex.codes";
 const port = Number(process.env.PORT) || 4747;
@@ -109,17 +110,26 @@ async function counter(account, since) {
   const base = `/accounts/${account}/d1/database`;
   const { result } = await cf(base + "?name=tokenflex");
   const db = result.find((d) => d.name === "tokenflex");
-  if (!db) return null;
-  try {
-    const answer = await cf(`${base}/${db.uuid}/query`, {
-      sql: "SELECT strftime('%Y-%m-%dT%H:00:00Z', at) AS hour, kind, size, COUNT(*) AS images, SUM(first) AS people FROM exports WHERE at >= datetime(?) GROUP BY hour, kind, size",
-      params: [since],
-    });
-    return answer.result[0].results;
-  } catch (e) {
-    if (/no such table/.test(e.message)) return []; // Deployed, nothing exported yet.
-    throw e;
-  }
+  if (!db) return { events: null, links: [] };
+  const query = async (sql) => {
+    try {
+      const answer = await cf(`${base}/${db.uuid}/query`, {
+        sql,
+        params: [since],
+      });
+      return answer.result[0].results;
+    } catch (e) {
+      if (/no such table/.test(e.message)) return []; // Nothing counted yet.
+      throw e;
+    }
+  };
+  const [events, links] = await Promise.all([
+    query(
+      "SELECT strftime('%Y-%m-%dT%H:00:00Z', at) AS hour, kind, size, COUNT(*) AS images, SUM(first) AS people FROM exports WHERE at >= datetime(?) GROUP BY hour, kind, size",
+    ),
+    query(linkReport),
+  ]);
+  return { events, links };
 }
 
 // Cloudflare samples wide queries so coarsely that small counts come out wrong, so ask for
@@ -240,7 +250,7 @@ async function report(range) {
         wanted.slice(i, i + 4).map((d) => day(id, account, d)),
       )),
     );
-  const [vitals, events] = await Promise.all([
+  const [vitals, counted] = await Promise.all([
     vitalsFor(
       account,
       `datetime_geq: "${since.toISOString()}", datetime_leq: "${until.toISOString()}"`,
@@ -252,7 +262,12 @@ async function report(range) {
   v.hours.sort((a, b) =>
     a.dimensions.datetimeHour.localeCompare(b.dimensions.datetimeHour),
   );
-  return { range, at: until.toISOString(), ...summarize(t, v, vitals, events) };
+  return {
+    range,
+    at: until.toISOString(),
+    ...summarize(t, v, vitals, counted.events),
+    links: counted.links,
+  };
 }
 
 createServer(async (req, res) => {
